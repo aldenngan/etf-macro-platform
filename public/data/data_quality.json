@@ -1,11 +1,17 @@
 {
-"generated_hkt": "2026-12-12 13:09 HKT",
+"generated_hkt": "2026-12-13 04:46 HKT",
 "summary": {
-"error": 0,
-"warn": 12,
+"error": 1,
+"warn": 11,
 "info": 5
 },
 "items": [
+{
+"level": "error",
+"area": "ETF",
+"item": "1 隻",
+"msg": "未能取得今日價格：3093.HK"
+},
 {
 "level": "warn",
 "area": "ETF 派息",
@@ -23,12 +29,6 @@
 "area": "ETF 派息",
 "item": "3453.HK",
 "msg": "數據源過去 12 個月只記錄 1 次派息（過去 24 個月平均每年 2 次），派息紀錄可能不完整，待核實；網頁派息率顯示「沒有數據」，不計入現金流"
-},
-{
-"level": "warn",
-"area": "ETF 派息",
-"item": "3116.HK",
-"msg": "派息率由 9.73% 變為 5.78%（一日內變動超過 3 個百分點）"
 },
 {
 "level": "warn",
