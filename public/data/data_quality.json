@@ -1,11 +1,17 @@
 {
-"generated_hkt": "2026-12-13 22:50 HKT",
+"generated_hkt": "2026-12-14 01:52 HKT",
 "summary": {
-"error": 0,
+"error": 1,
 "warn": 13,
 "info": 5
 },
 "items": [
+{
+"level": "error",
+"area": "ETF",
+"item": "1 隻",
+"msg": "未能取得今日價格：3093.HK"
+},
 {
 "level": "warn",
 "area": "ETF 派息",
