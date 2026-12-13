@@ -4354,6 +4354,339 @@
 "zh": "南方東英 Coinbase 2倍做空",
 "sleeve": "us_tech",
 "lev": -2
+},
+{
+"t": "SPMO",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Invesco 標普500動量",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "MTUM",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "iShares MSCI 美國動量因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "VFMO",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Vanguard 美國動量因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "JMOM",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "摩根大通 美國動量因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "FDMO",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "富達 動量因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "QMOM",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Alpha Architect 美國量化動量",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "PDP",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Invesco Dorsey Wright 動量",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "XMMO",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Invesco 標普中型股動量",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "XSMO",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Invesco 標普小型股動量",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "DWAS",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Invesco DWA 小型股動量",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "MMTM",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "SPDR 標普1500動量傾斜",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "PTF",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Invesco Dorsey Wright 科技動量",
+"sleeve": "us_tech",
+"added": "2026-12-13"
+},
+{
+"t": "IMTM",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "iShares MSCI 國際動量因子",
+"sleeve": "intl_eq",
+"added": "2026-12-13"
+},
+{
+"t": "IDMO",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Invesco 標普國際已發展市場動量",
+"sleeve": "intl_eq",
+"added": "2026-12-13"
+},
+{
+"t": "SPHB",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "Invesco 標普500高貝塔",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "FFTY",
+"m": "US",
+"cat": "broad",
+"sub": "動量因子",
+"zh": "IBD 50 成長動量",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "QUAL",
+"m": "US",
+"cat": "broad",
+"sub": "質素因子",
+"zh": "iShares MSCI 美國質素因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "SPHQ",
+"m": "US",
+"cat": "broad",
+"sub": "質素因子",
+"zh": "Invesco 標普500質素",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "JQUA",
+"m": "US",
+"cat": "broad",
+"sub": "質素因子",
+"zh": "摩根大通 美國質素因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "VFQY",
+"m": "US",
+"cat": "broad",
+"sub": "質素因子",
+"zh": "Vanguard 美國質素因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "MOAT",
+"m": "US",
+"cat": "broad",
+"sub": "質素因子",
+"zh": "VanEck 晨星寬護城河",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "SPGP",
+"m": "US",
+"cat": "broad",
+"sub": "質素因子",
+"zh": "Invesco 標普500合理價成長（GARP）",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "DGRW",
+"m": "US",
+"cat": "broad",
+"sub": "質素因子",
+"zh": "WisdomTree 美國質素股息增長",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "USMV",
+"m": "US",
+"cat": "broad",
+"sub": "低波動因子",
+"zh": "iShares MSCI 美國最低波動",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "SPLV",
+"m": "US",
+"cat": "broad",
+"sub": "低波動因子",
+"zh": "Invesco 標普500低波動",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "EFAV",
+"m": "US",
+"cat": "broad",
+"sub": "低波動因子",
+"zh": "iShares MSCI EAFE 最低波動",
+"sleeve": "intl_eq",
+"added": "2026-12-13"
+},
+{
+"t": "VLUE",
+"m": "US",
+"cat": "broad",
+"sub": "價值因子",
+"zh": "iShares MSCI 美國價值因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "RPV",
+"m": "US",
+"cat": "broad",
+"sub": "價值因子",
+"zh": "Invesco 標普500純價值",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "IUSV",
+"m": "US",
+"cat": "broad",
+"sub": "價值因子",
+"zh": "iShares 核心標普美國價值",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "COWZ",
+"m": "US",
+"cat": "broad",
+"sub": "價值因子",
+"zh": "Pacer 美國現金牛100（自由現金流）",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "CALF",
+"m": "US",
+"cat": "broad",
+"sub": "價值因子",
+"zh": "Pacer 美國小型股現金牛100",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "AVUV",
+"m": "US",
+"cat": "broad",
+"sub": "價值因子",
+"zh": "Avantis 美國小型價值",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "QVAL",
+"m": "US",
+"cat": "broad",
+"sub": "價值因子",
+"zh": "Alpha Architect 美國量化價值",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "LRGF",
+"m": "US",
+"cat": "broad",
+"sub": "多因子/等權",
+"zh": "iShares 美國多因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "VFMF",
+"m": "US",
+"cat": "broad",
+"sub": "多因子/等權",
+"zh": "Vanguard 美國多因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "SIZE",
+"m": "US",
+"cat": "broad",
+"sub": "多因子/等權",
+"zh": "iShares MSCI 美國規模因子",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "QQEW",
+"m": "US",
+"cat": "broad",
+"sub": "多因子/等權",
+"zh": "First Trust 納指100等權",
+"sleeve": "us_tech",
+"added": "2026-12-13"
 }
 ],
 "refresh": {

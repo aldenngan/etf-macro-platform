@@ -117,6 +117,11 @@ RULES_US = [
     (r"asean|vietnam|indonesia|singapore|thailand|malaysia|philippin", "region", "東盟", "intl_eq"),
     (r"saudi|middle east|israel|gulf", "region", "中東", "intl_eq"),
     (r"developed|eafe|international|ex-us|world ex", "region", "已發展市場", "intl_eq"),
+    (r"momentum|high beta", "broad", "動量因子", "us_eq"),
+    (r"min(imum)? vol|low vol", "broad", "低波動因子", "us_eq"),
+    (r"quality|wide moat|garp", "broad", "質素因子", "us_eq"),
+    (r"\bvalue\b|cash cows", "broad", "價值因子", "us_eq"),
+    (r"multifactor|multi-factor|equal weight|size factor", "broad", "多因子/等權", "us_eq"),
     (r"nasdaq|growth|technology|tech\b", "broad", "美國/全球大盤", "us_tech"),
     (r"s&p 500|total (stock )?market|russell|large.?cap|mid.?cap|small.?cap|equal weight|momentum|quality|value|world|global|all.?country|core equity", "broad", "美國/全球大盤", "us_eq"),
 ]
