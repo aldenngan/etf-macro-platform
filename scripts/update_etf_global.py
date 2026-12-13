@@ -538,8 +538,62 @@ def hf_indicator(kind: str, code: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+# 國際結算銀行（BIS）央行政策利率（WS_CBPOL，每日序列）：免費官方數據
+BIS_AREA = {"EURO": "XM", "DEU": "XM", "FRA": "XM", "JPN": "JP", "GBR": "GB", "CHN": "CN", "IND": "IN",
+            "CAN": "CA", "AUS": "AU", "KOR": "KR", "BRA": "BR", "HKG": "HK"}
+
+
+def fetch_bis_policy() -> Dict[str, Dict[str, Any]]:
+    import csv as _csv
+    import io as _io
+    areas = sorted(set(BIS_AREA.values()))
+    out: Dict[str, Dict[str, Any]] = {}
+    for freq in ("D", "M"):
+        need = [a for a in areas if a not in out]
+        if not need:
+            break
+        url = f"https://stats.bis.org/api/v1/data/WS_CBPOL/{freq}.{'+'.join(need)}/all?lastNObservations=1&format=csv"
+        try:
+            raw = curl_fetch(url, user_agent=None, retries=2, timeout=40)
+            for row in _csv.DictReader(_io.StringIO(raw)):
+                a, d, v = row.get("REF_AREA"), row.get("TIME_PERIOD"), row.get("OBS_VALUE")
+                if not a or not d or v in (None, "", "NaN"):
+                    continue
+                try:
+                    val = float(v)
+                except ValueError:
+                    continue
+                if a not in out or d > out[a]["date"]:
+                    out[a] = {"v": r2(val, 2), "date": d if len(d) > 7 else d + "-01", "src": f"BIS WS_CBPOL ({freq})"}
+        except Exception as e:  # noqa: BLE001
+            print(f"  [BIS] {freq} fetch failed: {e}", file=sys.stderr)
+    print(f"[BIS] policy rates: {sorted(out)}")
+    return out
+
+
+def fetch_hkma() -> Optional[Dict[str, Any]]:
+    """香港金管局開放數據：基本利率、隔夜及 1 個月 HIBOR（每日）。"""
+    try:
+        raw = curl_fetch("https://api.hkma.gov.hk/public/market-data-and-statistics/daily-monetary-statistics/"
+                         "daily-figures-interbank-liquidity?pagesize=5", user_agent=None, retries=2, timeout=30)
+        recs = json.loads(raw)["result"]["records"]
+        recs = [r for r in recs if r.get("end_of_date")]
+        recs.sort(key=lambda r: r["end_of_date"], reverse=True)
+        r = recs[0]
+        out = {"date": r["end_of_date"], "base_rate": r.get("disc_win_base_rate"),
+               "hibor_on": r.get("hibor_overnight"), "hibor_1m": r.get("hibor_fixing_1m")}
+        print(f"[HKMA] {out}")
+        return out
+    except Exception as e:  # noqa: BLE001
+        print(f"  [HKMA] failed: {e}", file=sys.stderr)
+        return None
+
+
 def build_hf(codes: List[str]) -> Dict[str, Dict[str, Any]]:
     out: Dict[str, Dict[str, Any]] = {}
+    bis = fetch_bis_policy()
+    hkma = fetch_hkma()
+    today = datetime.now(HKT).date()
     for c in codes:
         out[c] = {}
         for k in HF_SERIES:
@@ -548,6 +602,18 @@ def build_hf(codes: List[str]) -> Dict[str, Dict[str, Any]]:
             except Exception as e:  # noqa: BLE001
                 print(f"  [FRED] {c} {k} failed: {e}", file=sys.stderr)
                 out[c][k] = None
+        # 政策利率優先次序：美國 = FRED 目標區間；香港 = 金管局基本利率；其他 = BIS；最後才用 FRED／OECD
+        if c == "HKG" and hkma and hkma.get("base_rate") is not None:
+            out[c]["policy"] = {"v": r2(float(hkma["base_rate"]), 2), "date": hkma["date"], "src": "香港金管局 基本利率"}
+        elif c != "USA" and BIS_AREA.get(c) in bis:
+            b = bis[BIS_AREA[c]]
+            age = (today - datetime.strptime(b["date"][:10], "%Y-%m-%d").date()).days
+            if age <= 120:
+                out[c]["policy"] = b
+        if c == "HKG" and hkma:
+            for k2, lab in (("hibor_1m", "1 個月 HIBOR"), ("hibor_on", "隔夜 HIBOR")):
+                if hkma.get(k2) is not None:
+                    out[c][k2] = {"v": r2(float(hkma[k2]), 2), "date": hkma["date"], "src": f"香港金管局 {lab}"}
     n_ok = sum(1 for c in out for k in out[c] if out[c][k])
     print(f"[HF] economy indicators: {n_ok}/{len(codes) * len(HF_SERIES)} available")
     return out

@@ -421,6 +421,104 @@ def verify_fund_ccy(out: Dict[str, Any], uni) -> None:
     print(f"[CCY] fund currency verified; {n_bad} AUM values hidden (unverifiable currency); FX={ {k: round(v, 4) for k, v in fx.items()} }")
 
 
+# ---------------------------------------------------------------------------
+# 發行商官方數據（免費）：iShares 產品篩選器 JSON、SPDR（State Street）基金搜尋器 JSON
+# 官方資產規模及費用率優先於 Yahoo；與 Yahoo 相差逾 3 倍時記錄於日誌（數據異常報告會比較前後變動）
+# ---------------------------------------------------------------------------
+def _num(x):
+    if isinstance(x, dict):
+        x = x.get("r")
+    if isinstance(x, list) and len(x) > 1:
+        x = x[1]
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_issuer_data() -> Dict[str, Dict[str, Any]]:
+    out: Dict[str, Dict[str, Any]] = {}
+    # iShares（BlackRock 美國）
+    try:
+        raw = curl("https://www.ishares.com/us/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/"
+                   "product-screener-v3/data/en/us-ishares/ishares-product-screener-backend-config&siteEntryPassthrough=true",
+                   timeout=90, retries=2)
+        data = json.loads(raw)
+        n = 0
+        for rec in data.values():
+            if not isinstance(rec, dict) or rec.get("productType") != "ISHARES_FUND_DATA":
+                continue
+            t = str(rec.get("localExchangeTicker") or "").strip().upper()
+            if not t or t == "-":
+                continue
+            aum = _num(rec.get("totalNetAssetsFund")) or _num(rec.get("totalNetAssets"))
+            er = _num(rec.get("netr"))
+            if er is None:
+                er = _num(rec.get("ter")) if _num(rec.get("ter")) is not None else _num(rec.get("fees"))
+            asof = rec.get("totalNetAssetsFundAsOf")
+            asof_r = _num(asof)
+            asof_s = None
+            if asof_r:
+                a = str(int(asof_r))
+                asof_s = f"{a[:4]}-{a[4:6]}-{a[6:8]}" if len(a) == 8 else None
+            out[t] = {"aum_usd": aum, "er": er, "asof": asof_s, "src": "iShares 官網"}
+            n += 1
+        print(f"[ISSUER] iShares: {n} funds")
+    except Exception as e:  # noqa: BLE001
+        print(f"  [ISSUER] iShares failed: {e}", file=sys.stderr)
+    # SPDR（State Street）
+    try:
+        raw = curl("https://www.ssga.com/bin/v1/ssmp/fund/fundfinder?country=us&language=en&role=intermediary&product=etfs&ui=fund-finder",
+                   timeout=90, retries=2)
+        funds = json.loads(raw)["data"]["funds"]["etfs"]["datas"]
+        n = 0
+        for f in funds:
+            t = str(f.get("fundFilter") or f.get("fundTicker") or "").replace("®", "").strip().upper()
+            if not t:
+                continue
+            aum_m = _num(f.get("aum"))
+            er = _num(f.get("ter"))
+            asof = f.get("asOfDate")
+            asof_s = asof[1] if isinstance(asof, list) and len(asof) > 1 else None
+            out.setdefault(t, {"aum_usd": aum_m * 1e6 if aum_m else None, "er": er, "asof": asof_s,
+                               "src": "SPDR 官網", "er_label": "總費用率（gross）"})
+            n += 1
+        print(f"[ISSUER] SPDR: {n} funds")
+    except Exception as e:  # noqa: BLE001
+        print(f"  [ISSUER] SPDR failed: {e}", file=sys.stderr)
+    return out
+
+
+def apply_issuer_data(out: Dict[str, Any], uni) -> None:
+    iss = fetch_issuer_data()
+    for p in out.values():
+        for k in ("aum_src", "aum_asof", "er_official", "er_src"):
+            p.pop(k, None)
+    n_aum = n_er = 0
+    for u in uni:
+        t = u["t"]
+        if t.endswith(".HK") or t not in iss:
+            continue
+        p = out.setdefault(t, {})
+        d = iss[t]
+        if d.get("aum_usd") and d["aum_usd"] > 0:
+            y = p.get("aum_usd")
+            if y and (d["aum_usd"] / y > 3 or d["aum_usd"] / y < 1 / 3):
+                print(f"  [ISSUER] {t}: official AUM {d['aum_usd']/1e6:,.0f}M vs Yahoo {y/1e6:,.0f}M", file=sys.stderr)
+            p["aum_usd"] = round(d["aum_usd"])
+            p["aum"] = round(d["aum_usd"])
+            p["fund_ccy"] = "USD"
+            p["aum_src"] = d["src"]
+            p["aum_asof"] = d.get("asof")
+            p.pop("aum_note", None)
+            n_aum += 1
+        if d.get("er") is not None and 0 <= d["er"] < 10:
+            p["er_official"] = round(d["er"], 4)
+            p["er_src"] = d["src"] + (f"・{d['er_label']}" if d.get("er_label") else "")
+            n_er += 1
+    print(f"[ISSUER] applied official AUM to {n_aum} ETFs, expense ratio to {n_er} ETFs")
+
+
 def main() -> int:
     global CRUMB
     uni = json.load(open(UNIVERSE_PATH, encoding="utf-8"))["etfs"]
@@ -470,6 +568,7 @@ def main() -> int:
         n_qs += 1 if (merged.get("aum") or merged.get("er") or merged.get("summary")) else 0
         n_hist += 1 if r.get("calendar") else 0
     verify_fund_ccy(out, uni)
+    apply_issuer_data(out, uni)
     sample_errs = [f"{u['t']}: {r['_err']}" for u, r in zip(uni, rows) if r.get("_err")][:8]
     for s in sample_errs:
         print("  [ERR]", s, file=sys.stderr)

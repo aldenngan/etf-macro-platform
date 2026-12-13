@@ -538,7 +538,7 @@
     return `<div class="tp-group"><div class="tp-title">${esc(g.name)}${g.note ? `<span class="etf-sub"> — ${esc(g.note)}</span>` : ''}</div>
       <div class="table-scroll"><table class="mini-table tp-table"><thead><tr><th>ETF</th><th class="num">1年</th><th class="num">3年年化</th><th class="num">1年波幅</th><th class="num">1年最大回撤</th><th class="num">規模(US$)</th><th class="num">費用</th><th class="num">稅後派息</th><th class="num">日均成交(US$)</th><th></th></tr></thead><tbody>${list.map(e => {
         const p = pf[e.t] || {};
-        const er = isNum(p.net_er) ? p.net_er : p.er;
+        const er = (isNum(p.er_official) ? p.er_official : isNum(p.net_er) ? p.net_er : p.er);
         const lowLiq = (advUsd(e) || 0) < 1e6;
         const young = e.inception && (Date.now() - new Date(e.inception + '-01')) / (365.25 * 864e5) < 1;
         return `<tr class="${lowLiq ? 'tp-low' : ''}"><td><button type="button" class="btn-link tp-detail" data-t="${esc(e.t)}"><strong>${esc(tkr(e.t))}</strong></button> ${esc(e.zh)}${e.m === 'HK' ? ' <span class="badge badge-sm">港</span>' : ''}${young ? ' <span class="badge badge-sm badge-warn">新上市</span>' : ''}${lowLiq ? ' <span class="badge badge-sm badge-warn">流動性低</span>' : ''}</td>
@@ -597,7 +597,7 @@
     const annualInc = cap * m.yld / 100 * Math.min(1, tot);
     const P = (PROFILES && PROFILES.profiles) || {};
     let erW = 0, erCov = 0;
-    rows.forEach((r, i) => { const p = P[r.t] || {}; const x = isNum(p.net_er) ? p.net_er : p.er; if (isNum(x)) { erW += m.W[i] * x; erCov += m.W[i]; } });
+    rows.forEach((r, i) => { const p = P[r.t] || {}; const x = (isNum(p.er_official) ? p.er_official : isNum(p.net_er) ? p.net_er : p.er); if (isNum(x)) { erW += m.W[i] * x; erCov += m.W[i]; } });
     const fee = erCov > 0 ? erW / erCov : null;
     const usW = rows.reduce((a, r, i) => a + (S.byT[r.t].m === 'US' ? m.W[i] : 0), 0);
     const ccW = rows.reduce((a, r, i) => a + (S.byT[r.t].cat === 'covered_call' ? m.W[i] : 0), 0);
@@ -942,7 +942,7 @@
     const usShare = rows => { const tt = rows.reduce((a, r) => a + r.w, 0) || 1; return rows.reduce((a, r) => a + (S.byT[r.t].m === 'US' && !r.generic ? r.w : 0), 0) / tt; };
     const eqShare = (rows, m) => rows.reduce((a, r, i) => a + (['us_core', 'us_ai', 'energy', 'reits', 'eq_income', 'hk_cn', 'in', 'jp', 'kr_tw', 'eu_def', 'other_eq'].includes(r.block) ? m.W[i] : 0), 0);
     const maxW = m => Math.max(...m.W);
-    const feeOf = (rows, m) => { const P = (PROFILES && PROFILES.profiles) || {}; let a = 0, cov = 0; rows.forEach((r, i) => { if (r.generic) return; const p = P[r.t] || {}; const x = isNum(p.net_er) ? p.net_er : p.er; if (isNum(x)) { a += m.W[i] * x; cov += m.W[i]; } }); return cov > 0 ? a / cov : null; };
+    const feeOf = (rows, m) => { const P = (PROFILES && PROFILES.profiles) || {}; let a = 0, cov = 0; rows.forEach((r, i) => { if (r.generic) return; const p = P[r.t] || {}; const x = (isNum(p.er_official) ? p.er_official : isNum(p.net_er) ? p.net_er : p.er); if (isNum(x)) { a += m.W[i] * x; cov += m.W[i]; } }); return cov > 0 ? a / cov : null; };
     const ddRating = loss => (loss <= 6 ? 1 : loss <= 12 ? 2 : loss <= 20 ? 3 : loss <= 28 ? 4 : 5);
     const line = (lbl, a, b, fmt, better, dfmt) => {
       const fa = fmt(a), fb = fmt(b);
@@ -1508,11 +1508,11 @@
     const histNote = p.hist_start && incep && p.hist_start > incep.slice(0, 7) ? `（價格數據由 ${p.hist_start} 起）` : '';
     const longLabel = under10 ? `成立至今年化${histNote}` : '10 年年化總回報';
     const longVal = under10 ? p.ann_si : p.ann_10y;
-    const er = isNum(p.net_er) ? p.net_er : p.er;
+    const er = (isNum(p.er_official) ? p.er_official : isNum(p.net_er) ? p.net_er : p.er);
 
     const kpis = [
-      kpi('資產規模 (AUM)', isNum(p.aum_usd) ? fmtAum(p.aum, p.fund_ccy, p.aum_usd) : '沒有數據', isNum(p.aum_usd) ? `${esc(p.aum_note || p.family || '')}<div class="etf-sub" style="font-size:.66rem">數據源：Yahoo Finance，或較發行商最新月報滯後</div>` : esc(p.aum_note || '數據源未提供，請參閱發行商月報')),
-      kpi('總開支比率', isNum(er) ? `${er.toFixed(2)}%` : '沒有數據', !isNum(er) ? '數據源未提供，請參閱產品資料概要 (KFS)' : isNum(p.turnover) ? `組合周轉率 ${p.turnover.toFixed(0)}%` : '每年，已反映於資產淨值'),
+      kpi('資產規模 (AUM)', isNum(p.aum_usd) ? fmtAum(p.aum, p.fund_ccy, p.aum_usd) : '沒有數據', isNum(p.aum_usd) ? `${esc(p.aum_note || p.family || '')}<div class="etf-sub" style="font-size:.66rem">${p.aum_src ? `數據源：${esc(p.aum_src)}${p.aum_asof ? `（截至 ${esc(p.aum_asof)}）` : ''}` : '數據源：Yahoo Finance，或較發行商最新月報滯後'}</div>` : esc(p.aum_note || '數據源未提供，請參閱發行商月報')),
+      kpi('總開支比率', isNum(er) ? `${er.toFixed(2)}%` : '沒有數據', !isNum(er) ? '數據源未提供，請參閱產品資料概要 (KFS)' : `${p.er_src && isNum(p.er_official) ? `數據源：${esc(p.er_src)}` : '數據源：Yahoo Finance'}${isNum(p.turnover) ? ` · 組合周轉率 ${p.turnover.toFixed(0)}%` : ''}`),
       kpi('成立日期', incep || '沒有數據', isNum(yrs) ? `已成立 ${yrs.toFixed(1)} 年` : ''),
       kpi(longLabel, `<span class="${cls(longVal)}">${pct(longVal, 2, true)}</span>`, under10 ? `成立未滿 10 年 · 成立於 ${incep || '沒有數據'}` : `成立至今年化 ${pct(p.ann_si, 2, true)}`),
       kpi('TTM 派息率', pct(e.yld, 2), `${esc(e.freq || '')}${isNum(p.yld_official) ? ` · 數據源年息 ${p.yld_official.toFixed(2)}%` : ''}`),
@@ -1561,6 +1561,11 @@
         <div class="px-stats" id="px-stats"></div>
         <div class="chart-box" style="height:260px"><canvas id="etf-px-chart"></canvas></div>
         <div class="etf-sub" id="px-note"></div>
+      </section>
+      <section class="detail-sec">
+        <div class="px-head"><h4>TradingView 對照圖</h4><button type="button" class="btn-link" id="tv-load">載入 TradingView 圖表</button></div>
+        <div class="etf-sub">第二數據來源，用作對照上方走勢；圖表由 TradingView 提供，只供顯示。</div>
+        <div id="tv-box" style="height:0"></div>
       </section>
       <div class="detail-grid">
         <section class="detail-sec">
@@ -1634,6 +1639,18 @@
       </div>`;
 
     renderPriceChart(e, ccy, incep);
+    $('tv-load').addEventListener('click', () => {
+      const box = $('tv-box');
+      box.style.height = '420px';
+      const sym = e.t.endsWith('.HK') ? `HKEX:${parseInt(e.t, 10)}` : e.t;
+      box.innerHTML = '<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>';
+      const sc = document.createElement('script');
+      sc.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+      sc.async = true;
+      sc.textContent = JSON.stringify({ autosize: true, symbol: sym, interval: 'W', range: '60M', timezone: 'Asia/Hong_Kong', theme: 'light', style: '1', locale: 'zh_TW', allow_symbol_change: false, hide_side_toolbar: true, support_host: 'https://www.tradingview.com' });
+      box.firstChild.appendChild(sc);
+      $('tv-load').remove();
+    });
 
     // 曆年回報圖
     const cal = (p.calendar || []).slice(-10);
@@ -1926,6 +1943,7 @@
         </div>
         <div class="econ-policy"><strong>${esc(pol.name || '政策利率')}：${policyCell(e, pol, true)}</strong>
           <div class="econ-hf">最新數據：CPI 按年 ${hfCell(e, 'cpi', true)} · 失業率 ${hfCell(e, 'unemp', true)} · 10 年期國債 ${hfCell(e, 'y10', true)}</div>
+          ${(e.hf || {}).hibor_1m ? `<div class="econ-hf">1 個月 HIBOR ${hfCell(e, 'hibor_1m', true)} · 隔夜 HIBOR ${hfCell(e, 'hibor_on', true)}（香港金管局）</div>` : ''}
           <div>${esc(pol.note || '')}</div></div>
         <div class="econ-cols">
           <div><h4 class="h-issue">目前面臨的問題</h4>${list(o.current)}</div>
