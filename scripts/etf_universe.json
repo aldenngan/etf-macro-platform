@@ -8,7 +8,8 @@
 "dividend_income": "派息/收益",
 "commodity": "商品",
 "ust_cash": "美國國債/現金",
-"structured": "槓桿/反向/結構性"
+"structured": "槓桿/反向/結構性",
+"multi_asset": "多元資產/另類策略"
 },
 "etfs": [
 {
@@ -4686,6 +4687,303 @@
 "sub": "多因子/等權",
 "zh": "First Trust 納指100等權",
 "sleeve": "us_tech",
+"added": "2026-12-13"
+},
+{
+"t": "ALLW",
+"m": "US",
+"cat": "multi_asset",
+"sub": "全天候/風險平價",
+"zh": "SPDR Bridgewater 全天候",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "RPAR",
+"m": "US",
+"cat": "multi_asset",
+"sub": "全天候/風險平價",
+"zh": "RPAR 風險平價",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "UPAR",
+"m": "US",
+"cat": "multi_asset",
+"sub": "全天候/風險平價",
+"zh": "UPAR 槓桿風險平價（約1.4倍）",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "GAA",
+"m": "US",
+"cat": "multi_asset",
+"sub": "全天候/風險平價",
+"zh": "Cambria 全球資產配置",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "TRTY",
+"m": "US",
+"cat": "multi_asset",
+"sub": "全天候/風險平價",
+"zh": "Cambria Trinity 多元資產趨勢",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "AOR",
+"m": "US",
+"cat": "multi_asset",
+"sub": "股債平衡",
+"zh": "iShares 核心 60/40 平衡配置",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "AOM",
+"m": "US",
+"cat": "multi_asset",
+"sub": "股債平衡",
+"zh": "iShares 核心 40/60 穩健配置",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "AOA",
+"m": "US",
+"cat": "multi_asset",
+"sub": "股債平衡",
+"zh": "iShares 核心 80/20 進取配置",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "AOK",
+"m": "US",
+"cat": "multi_asset",
+"sub": "股債平衡",
+"zh": "iShares 核心 30/70 保守配置",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "MDIV",
+"m": "US",
+"cat": "multi_asset",
+"sub": "股債平衡",
+"zh": "First Trust 多元資產分散收益",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "HNDL",
+"m": "US",
+"cat": "multi_asset",
+"sub": "股債平衡",
+"zh": "Strategy Shares 納指7 HANDL 多元收益",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "NTSX",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "WisdomTree 美國高效核心（90/60）",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "NTSI",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "WisdomTree 國際高效核心（90/60）",
+"sleeve": "intl_eq",
+"added": "2026-12-13"
+},
+{
+"t": "NTSE",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "WisdomTree 新興市場高效核心（90/60）",
+"sleeve": "intl_eq",
+"added": "2026-12-13"
+},
+{
+"t": "GDE",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "WisdomTree 高效黃金加股票",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "RSSB",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "Return Stacked 全球股票＋債券",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "RSST",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "Return Stacked 美股＋管理期貨",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "RSBT",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "Return Stacked 債券＋管理期貨",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "RSSY",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "Return Stacked 美股＋期貨收益",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "RSBA",
+"m": "US",
+"cat": "multi_asset",
+"sub": "回報疊加",
+"zh": "Return Stacked 債券＋併購套利",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "DBMF",
+"m": "US",
+"cat": "multi_asset",
+"sub": "管理期貨/宏觀",
+"zh": "iMGP DBi 管理期貨",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "KMLM",
+"m": "US",
+"cat": "multi_asset",
+"sub": "管理期貨/宏觀",
+"zh": "KraneShares Mount Lucas 管理期貨",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "CTA",
+"m": "US",
+"cat": "multi_asset",
+"sub": "管理期貨/宏觀",
+"zh": "Simplify 管理期貨",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "WTMF",
+"m": "US",
+"cat": "multi_asset",
+"sub": "管理期貨/宏觀",
+"zh": "WisdomTree 管理期貨",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "FMF",
+"m": "US",
+"cat": "multi_asset",
+"sub": "管理期貨/宏觀",
+"zh": "First Trust 管理期貨",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "ASMF",
+"m": "US",
+"cat": "multi_asset",
+"sub": "管理期貨/宏觀",
+"zh": "Virtus AlphaSimplex 管理期貨",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "ASGM",
+"m": "US",
+"cat": "multi_asset",
+"sub": "管理期貨/宏觀",
+"zh": "Virtus AlphaSimplex 全球宏觀",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "BTAL",
+"m": "US",
+"cat": "multi_asset",
+"sub": "對沖/尾部保護",
+"zh": "AGF 美國市場中性反貝塔",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "CAOS",
+"m": "US",
+"cat": "multi_asset",
+"sub": "對沖/尾部保護",
+"zh": "Alpha Architect 尾部風險",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "TAIL",
+"m": "US",
+"cat": "multi_asset",
+"sub": "對沖/尾部保護",
+"zh": "Cambria 尾部風險",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "QAI",
+"m": "US",
+"cat": "multi_asset",
+"sub": "對沖/尾部保護",
+"zh": "NYLI 對沖基金多策略追蹤",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "MNA",
+"m": "US",
+"cat": "multi_asset",
+"sub": "對沖/尾部保護",
+"zh": "NYLI 併購套利",
+"sleeve": "us_eq",
+"added": "2026-12-13"
+},
+{
+"t": "SWAN",
+"m": "US",
+"cat": "multi_asset",
+"sub": "對沖/尾部保護",
+"zh": "Amplify BlackSwan 成長＋國債核心",
+"sleeve": "us_eq",
 "added": "2026-12-13"
 }
 ],
