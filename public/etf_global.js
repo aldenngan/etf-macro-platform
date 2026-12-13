@@ -1570,7 +1570,7 @@
             ${infoRow('上市地／交易所', `${e.m === 'HK' ? '香港' : '美國'}${p.exchange ? `（${esc(p.exchange)}）` : ''}`)}
             ${infoRow('交易貨幣', esc(ccy || '沒有數據'))}
             ${infoRow('基金類別（數據源）', esc(p.category || '沒有數據'))}
-            ${infoRow('本平台分類', `${esc(S.d.etf.categories[e.cat] || '')}／${esc(e.sub)} → ${esc(sleeveZh(e.sleeve))}`)}
+            ${infoRow('本平台分類', `${esc(S.d.etf.categories[e.cat] || '')}／${esc(e.sub)}${['multi_asset', 'structured'].includes(e.cat) ? '' : ` → ${esc(sleeveZh(e.sleeve))}`}`)}
             ${infoRow('現價', `${isNum(e.price) ? e.price : '沒有數據'} ${esc(e.ccy || '')}`)}
             ${infoRow('每單位資產淨值', isNum(p.nav) && p.fund_ccy ? `${p.nav} ${esc(p.fund_ccy)} <span class="etf-sub">（數據源 NAV，日期可能較收市價滯後${p.fund_ccy !== e.ccy ? '；以基金基礎貨幣計' : ''}）</span>` : '沒有數據')}
             ${infoRow('20 日平均成交額', fmtAdv(e))}
