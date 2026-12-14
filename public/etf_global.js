@@ -1866,7 +1866,7 @@
 
     const mk = G.markets || {};
     const q = s => mk[s] || {};
-    const mkDate = s => `<div class="etf-sub" style="font-size:.66rem">收市日期 ${esc(q(s).date || '沒有數據')}${q(s).stale ? '（今日未能更新，沿用上次數據）' : ''}</div>`;
+    const mkDate = s => `<div class="etf-sub" style="font-size:.66rem">數據日期 ${esc(q(s).date || '沒有數據')}${q(s).stale ? '（今日未能更新，沿用上次數據）' : ''}</div>`;
     $('global-kpis').innerHTML = [
       kpi(`全球 GDP 增長 ${years[1]} → ${years[2]}`, `${pct(imfVal('WEOWORLD', 'gdp', 1), 1)} → ${pct(imfVal('WEOWORLD', 'gdp', 2), 1)}`, `已發展 ${pct(imfVal('ADVEC', 'gdp', 2), 1)} · 新興 ${pct(imfVal('OEMDC', 'gdp', 2), 1)}（${years[2]}）`),
       kpi(`全球通脹 ${years[1]} → ${years[2]}`, `${pct(imfVal('WEOWORLD', 'cpi', 1), 1)} → ${pct(imfVal('WEOWORLD', 'cpi', 2), 1)}`, 'IMF WEO'),
