@@ -1866,13 +1866,14 @@
 
     const mk = G.markets || {};
     const q = s => mk[s] || {};
+    const mkDate = s => `<div class="etf-sub" style="font-size:.66rem">收市日期 ${esc(q(s).date || '沒有數據')}${q(s).stale ? '（今日未能更新，沿用上次數據）' : ''}</div>`;
     $('global-kpis').innerHTML = [
       kpi(`全球 GDP 增長 ${years[1]} → ${years[2]}`, `${pct(imfVal('WEOWORLD', 'gdp', 1), 1)} → ${pct(imfVal('WEOWORLD', 'gdp', 2), 1)}`, `已發展 ${pct(imfVal('ADVEC', 'gdp', 2), 1)} · 新興 ${pct(imfVal('OEMDC', 'gdp', 2), 1)}（${years[2]}）`),
       kpi(`全球通脹 ${years[1]} → ${years[2]}`, `${pct(imfVal('WEOWORLD', 'cpi', 1), 1)} → ${pct(imfVal('WEOWORLD', 'cpi', 2), 1)}`, 'IMF WEO'),
-      kpi('美元指數 DXY', isNum(q('DX-Y.NYB').last) ? q('DX-Y.NYB').last.toFixed(2) : '沒有數據', `YTD ${pct(q('DX-Y.NYB').ytd, 1, true)}`),
-      kpi('布蘭特原油', isNum(q('BZ=F').last) ? `US$${q('BZ=F').last.toFixed(2)}` : '沒有數據', `YTD ${pct(q('BZ=F').ytd, 1, true)} · 1年 ${pct(q('BZ=F').r1y, 1, true)}`),
-      kpi('黃金期貨', isNum(q('GC=F').last) ? `US$${Math.round(q('GC=F').last).toLocaleString('en-US')}` : '沒有數據', `YTD ${pct(q('GC=F').ytd, 1, true)}`),
-      kpi('美國 10 年期國債', isNum(q('^TNX').last) ? `${q('^TNX').last.toFixed(2)}%` : '沒有數據', `數據日期 ${q('^TNX').date || '沒有數據'}`),
+      kpi('美元指數 DXY', isNum(q('DX-Y.NYB').last) ? q('DX-Y.NYB').last.toFixed(2) : '沒有數據', `1日 ${pct(q('DX-Y.NYB').chg_1d, 2, true)} · YTD ${pct(q('DX-Y.NYB').ytd, 1, true)}${mkDate('DX-Y.NYB')}`),
+      kpi('布蘭特原油', isNum(q('BZ=F').last) ? `US$${q('BZ=F').last.toFixed(2)}` : '沒有數據', `1日 ${pct(q('BZ=F').chg_1d, 2, true)} · YTD ${pct(q('BZ=F').ytd, 1, true)} · 1年 ${pct(q('BZ=F').r1y, 1, true)}${mkDate('BZ=F')}`),
+      kpi('黃金期貨', isNum(q('GC=F').last) ? `US$${Math.round(q('GC=F').last).toLocaleString('en-US')}` : '沒有數據', `1日 ${pct(q('GC=F').chg_1d, 2, true)} · YTD ${pct(q('GC=F').ytd, 1, true)}${mkDate('GC=F')}`),
+      kpi('美國 10 年期國債', isNum(q('^TNX').last) ? `${q('^TNX').last.toFixed(2)}%` : '沒有數據', `1日 ${isNum(q('^TNX').chg_bp) ? `${q('^TNX').chg_bp > 0 ? '+' : ''}${q('^TNX').chg_bp.toFixed(1)}bp` : '沒有數據'}${mkDate('^TNX')}`),
     ].join('');
 
     $('global-themes').innerHTML = (G.themes || []).map(t => `<div class="theme-card"><h4>${esc(t.title)}</h4><p>${esc(t.text)}</p></div>`).join('');

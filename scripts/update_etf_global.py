@@ -450,6 +450,7 @@ def quote_summary(sym: str) -> Optional[Dict[str, Any]]:
     m12 = value_on_or_before(ts2, cl2, ts2[-1] - 365 * 86400)
     return {"last": r2(last, 4), "date": last_dt.strftime("%Y-%m-%d"),
             "chg_1d": r2((cl2[-1] / cl2[-2] - 1) * 100) if len(cl2) > 1 else None,
+            "chg_bp": r2((cl2[-1] - cl2[-2]) * 100, 1) if sym == "^TNX" and len(cl2) > 1 else None,
             "ytd": r2((last / y0 - 1) * 100) if y0 else None,
             "r1y": r2((last / m12 - 1) * 100) if m12 else None}
 

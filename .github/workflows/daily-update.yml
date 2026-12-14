@@ -2,13 +2,9 @@ name: Daily Market Data Update & GitHub Pages Deploy
 
 on:
   schedule:
-    # GitHub 排程在整點繁忙時段經常延遲甚至被略過，故設多個時間點（香港時間 09:03、09:33、10:03、11:03、13:03）。
-    # 「check」工作會檢查今日（香港時間）是否已成功更新；已更新則其餘時間點自動略過。
-    - cron: '3 1 * * *'
-    - cron: '33 1 * * *'
-    - cron: '3 2 * * *'
-    - cron: '3 3 * * *'
-    - cron: '3 5 * * *'
+    # GitHub 排程經常延遲數小時甚至略過，故每小時都設一個時間點（每小時第 7 分鐘）。
+    # 「check」工作會檢查今日香港時間 09:00 之後是否已成功更新；已更新則其餘時間點自動略過（只需約 10 秒）。
+    - cron: '7 * * * *'
   workflow_dispatch:
     inputs:
       refresh_universe:
@@ -42,10 +38,14 @@ jobs:
       - id: c
         run: |
           if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          LAST=$(python3 -c "import json;print(json.load(open('public/data/market_macro_data.json'))['metadata'].get('updated_hkt','')[:10])" 2>/dev/null || echo "")
-          TODAY=$(TZ=Asia/Hong_Kong date +%Y-%m-%d)
-          HOUR=$(TZ=Asia/Hong_Kong date +%H)
-          if [ "$LAST" = "$TODAY" ] && [ "$HOUR" -ge 9 ]; then echo "Already updated today ($LAST) - skip"; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+          # 只有在今日香港時間 09:00 或之後已成功更新（即已包含隔晚美股、美元指數、油金及美債收市數據）才略過
+          LAST=$(python3 -c "import json;print(json.load(open('public/data/market_macro_data.json'))['metadata'].get('updated_hkt','')[:16])" 2>/dev/null || echo "")
+          NOW=$(TZ=Asia/Hong_Kong date '+%Y-%m-%d %H:%M')
+          TODAY9=$(TZ=Asia/Hong_Kong date '+%Y-%m-%d 09:00')
+          echo "last=$LAST now=$NOW"
+          if [[ "$NOW" < "$TODAY9" ]]; then echo "Before 09:00 HKT - skip"; echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [[ ! "$LAST" < "$TODAY9" ]]; then echo "Already updated after 09:00 today - skip"; echo "run=false" >> "$GITHUB_OUTPUT"
+          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
 
   build-and-update:
     name: Update Macro/Market Data & Package Public Site
