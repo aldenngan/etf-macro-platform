@@ -1,11 +1,17 @@
 {
-"generated_hkt": "2026-12-14 04:03 HKT",
+"generated_hkt": "2026-12-14 16:36 HKT",
 "summary": {
-"error": 0,
+"error": 1,
 "warn": 13,
 "info": 5
 },
 "items": [
+{
+"level": "error",
+"area": "ETF",
+"item": "1 隻",
+"msg": "未能取得今日價格：3093.HK"
+},
 {
 "level": "warn",
 "area": "ETF 派息",
@@ -87,7 +93,7 @@
 {
 "level": "info",
 "area": "ETF 規模",
-"item": "37 隻",
+"item": "35 隻",
 "msg": "沒有可核實的資產規模數據，網頁顯示「沒有數據」：3032.HK、3088.HK、3195.HK、3020.HK、3404.HK、3153.HK、3410.HK、3489.HK、3140.HK、3042.HK、3046.HK、3476.HK、3466.HK、3110.HK、3190.HK、3145.HK、3488.HK、3075.HK、3170.HK、2811.HK、2813.HK、3193.HK、3456.HK、3438.HK、3093.HK…"
 },
 {
