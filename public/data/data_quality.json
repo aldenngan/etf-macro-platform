@@ -1,11 +1,17 @@
 {
-"generated_hkt": "2026-12-15 11:08 HKT",
+"generated_hkt": "2026-12-15 11:33 HKT",
 "summary": {
-"error": 0,
+"error": 1,
 "warn": 17,
 "info": 5
 },
 "items": [
+{
+"level": "warn",
+"area": "ETF",
+"item": "3 隻",
+"msg": "價格超過 4 個工作日沒有更新（可能停牌或已除牌）：3020.HK（2026-12-08）、2848.HK（2026-12-08）、3087.HK（2026-12-08）"
+},
 {
 "level": "warn",
 "area": "ETF",
