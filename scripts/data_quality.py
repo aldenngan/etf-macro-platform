@@ -172,7 +172,8 @@ def check_etf(g: Dict[str, Any], prev: Optional[Dict[str, Any]], prof: Optional[
         if e.get("yld_note"):
             add("warn", "ETF 派息", t, f"{e['yld_note']}；網頁派息率顯示「沒有數據」，不計入現金流")
         pe = pmap.get(t)
-        if pe and e.get("yld") is not None and pe.get("yld") is not None and abs(e["yld"] - pe["yld"]) > 3 and e.get("cat") != "structured":
+        if (pe and e.get("yld") is not None and pe.get("yld") is not None and abs(e["yld"] - pe["yld"]) > 3 and e.get("cat") != "structured"
+                and not e.get("special_divs") and "special_divs" in pe and not e.get("yld_src")):
             add("warn", "ETF 派息", t, f"派息率由 {pe['yld']:.2f}% 變為 {e['yld']:.2f}%（一日內變動超過 3 個百分點）")
     if n_fail:
         add("error", "ETF", f"{len(n_fail)} 隻", "未能取得今日價格：" + "、".join(n_fail[:30]) + ("…" if len(n_fail) > 30 else ""))
@@ -226,10 +227,12 @@ def check_etf(g: Dict[str, Any], prev: Optional[Dict[str, Any]], prof: Optional[
             e = byT.get(t, {})
             lim = 2.2 if e.get("cat") == "structured" or e.get("sub") == "虛擬資產" else 1.6
             a = x.get("a") or []
-            ver = VERIFIED.get("jumps", {}).get(t)
+            ver = {v["date"]: v for v in (VERIFIED.get("jumps", {}).get(t) or [])}
             for i in range(1, len(a)):
-                if ver and x["d"][i] == ver.get("date"):
-                    add("info", "走勢圖", t, f"{x['d'][i]} 單週大幅變動已核實為真實市況：{ver.get('note')}（{ver.get('source')}）")
+                if x["d"][i] in ver:
+                    if a[i - 1] and a[i] and (a[i] / a[i - 1] > lim or a[i] / a[i - 1] < 1 / lim):
+                        v = ver[x["d"][i]]
+                        add("info", "走勢圖", t, f"{x['d'][i]} 單週大幅變動已核實為真實市況：{v.get('note')}（{v.get('source')}）")
                     continue
                 if a[i - 1] and a[i] and (a[i] / a[i - 1] > lim or a[i] / a[i - 1] < 1 / lim):
                     jumps.append(f"{t}（{x['d'][i]}）")

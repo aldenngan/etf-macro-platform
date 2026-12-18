@@ -241,16 +241,23 @@ def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
         adj = [x for x, k in zip(adj, keep) if k]
         vol = [x for x, k in zip(vol, keep) if k]
 
-    price = float(meta.get("regularMarketPrice") or close[-1])
+    # 最近成交（數據源報價，按交易所當地日期）：
+    #  - 報價日期較日線新（數據源未補上當日日線，如 QQQM 2026-12-17）→ 以報價補上最新一點，令 1 日變動及日期一致
+    #  - 報價日期較日線舊 → 屬成交疏落（多日無成交），日期顯示最近成交日
+    off = int(meta.get("gmtoffset") or 0)
+    loc = lambda t: datetime.fromtimestamp(int(t) + off, timezone.utc).strftime("%Y-%m-%d")  # noqa: E731
+    mt, mp = meta.get("regularMarketTime"), meta.get("regularMarketPrice")
+    last_trade = loc(mt) if mt else None
+    bar_date = loc(ts[-1])
+    if last_trade and mp and last_trade > bar_date and float(mp) > 0:
+        ts.append(int(mt))
+        adj.append(adj[-1] * float(mp) / close[-1])
+        close.append(float(mp))
+        vol.append(float(meta.get("regularMarketVolume") or vol[-1]))
+        bar_date = last_trade
+    px_date = last_trade if last_trade and last_trade < bar_date else bar_date
+    price = float(close[-1]) if px_date == bar_date else float(mp or close[-1])
     now_ts = ts[-1]
-    # 最近成交時間（數據源報價時間）：日線未收錄當日但報價已有成交 → 以報價日期為準；
-    # 報價時間早於日線 → 屬成交疏落（多日無成交），記錄最近成交日
-    mt = meta.get("regularMarketTime")
-    last_trade = datetime.fromtimestamp(int(mt), HKT).strftime("%Y-%m-%d") if mt else None
-    bar_date = datetime.fromtimestamp(now_ts, HKT).strftime("%Y-%m-%d")
-    px_date = max(bar_date, last_trade) if last_trade else bar_date
-    if last_trade and last_trade < bar_date:
-        px_date = last_trade
     day = 86400
 
     # 1日變幅
@@ -328,6 +335,14 @@ def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
     gaps = sorted(reg[k]["ts"] - reg[k - 1]["ts"] for k in range(1, len(reg)))
     med_gap = gaps[len(gaps) // 2] / day if gaps else None
     exp_n = round(365 / med_gap) if med_gap and med_gap > 4 else None
+    # 有兩年以上往績時，以之前兩年（12–36 個月前）的實際每年派息次數為準（可處理每年集中派兩次等不規則節奏）
+    if div_list:
+        span = (now_ts - 365 * day - div_list[0]["ts"]) / (365 * day) + 0.12
+        yrs = min(2, int(span)) if span >= 1 else 0
+        if yrs:
+            prior = [d for d in div_list if now_ts - (1 + yrs) * 365 * day < d["ts"] <= now_ts - 365 * day]
+            if prior:
+                exp_n = max(1, round(len(prior) / yrs))
     amts = sorted(d["amt"] for d in reg)
     med_amt = amts[len(amts) // 2] if amts else 0.0
     consistent = False
@@ -338,11 +353,11 @@ def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
         ttm_gaps = [(ttm[k]["ts"] - ttm[k - 1]["ts"]) / day for k in range(1, len(ttm))]
         consistent = cv < 0.6 and bool(med_gap) and max(ttm_gaps) < 1.8 * med_gap and (exp_n is None or n >= exp_n * 0.8)
     # 港股基金常見：數據源把港元派息當作美元再乘匯率（約 7.8 倍）
-    fx_suspect = sym.endswith(".HK") and ttm_yield > 12 and 1 < ttm_yield / 7.8 < 12
     # 異常派息率：備兌策略以外 >15%、或任何 >60%；派息紀錄齊全而金額一致（如每月／每週穩定派息）則視為真實
     is_cc = meta_u.get("cat") == "covered_call" or meta_u.get("sub") in ("美股類", "港股類")
     is_struct = meta_u.get("cat") == "structured"
     limit = 400 if is_struct else 60 if is_cc else 15
+    fx_suspect = sym.endswith(".HK") and ttm_yield > limit and 1 < ttm_yield / 7.8 < 12
     if ttm_yield > limit or fx_suspect:
         if consistent and not fx_suspect and ttm_yield <= 400:
             yld_info = f"派息率 {ttm_yield:.1f}% 偏高，但過去 12 個月 {n} 次派息節奏及金額一致，按數據源實際紀錄顯示"
@@ -354,7 +369,9 @@ def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
             ttm_yield = None
     # 紀錄缺漏：按派息節奏應有 exp_n 次但只記錄 n 次
     # 容許每年少一次（派息日子跨年度）；特別分派若落在原定派息期，亦視作該期已派
-    exp_ok = int(exp_n * 0.92) if exp_n else None
+    first_ts = int(meta.get("firstTradeDate") or ts[0])
+    win = min(365.0, max(0.0, (now_ts - max(first_ts, now_ts - 365 * day)) / day))
+    exp_ok = int(exp_n * 0.92 * win / 365) if exp_n else None
     if ttm_yield is not None and exp_ok and n + len(ttm_spec) < exp_ok and ttm:
         missing = exp_ok - n - len(ttm_spec)
         bound = missing * med_amt / price * 100 if price else 99
