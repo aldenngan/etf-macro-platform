@@ -462,11 +462,18 @@ def fetch_issuer_data() -> Dict[str, Dict[str, Any]]:
                 a = str(int(asof_r))
                 asof_s = f"{a[:4]}-{a[4:6]}-{a[6:8]}" if len(a) == 8 else None
             yld = _num(rec.get("twelveMonTrlYield"))
-            yasof = rec.get("twelveMonTrlYieldAsOf")
-            try:
-                yasof = datetime.strptime(str(yasof), "%b %d, %Y").strftime("%Y-%m-%d") if yasof else None
-            except ValueError:
-                yasof = None
+            ya = rec.get("twelveMonTrlYieldAsOf")
+            yasof = None
+            for cand in ((ya.get("r"), ya.get("d")) if isinstance(ya, dict) else (ya,)):
+                c = str(cand or "").strip()
+                for fmt in ("%Y%m%d", "%b %d, %Y", "%Y-%m-%d"):
+                    try:
+                        yasof = datetime.strptime(c.split(".")[0], fmt).strftime("%Y-%m-%d")
+                        break
+                    except ValueError:
+                        continue
+                if yasof:
+                    break
             out[t] = {"aum_usd": aum, "er": er, "asof": asof_s, "src": "iShares 官網",
                       "yld12": yld if yld is not None and 0 <= yld < 60 else None, "yld12_asof": yasof}
             n += 1

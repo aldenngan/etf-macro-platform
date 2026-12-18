@@ -500,7 +500,7 @@ def build_etfs(prev: Dict[str, Any]) -> Dict[str, Any]:
         if off is None or not r.get("ok"):
             continue
         n_chk += 1
-        src = f"{p.get('yld12_src') or 'iShares 官網'} 12 個月往績派息率（截至 {p.get('yld12_asof') or '月底'}）"
+        src = f"{p.get('yld12_src') or 'iShares 官網'} 12 個月往績派息率（{'截至 ' + p['yld12_asof'] if p.get('yld12_asof') else '月底數據'}）"
         y = r.get("yld")
         if y is None or abs(y - off) > max(0.3, 0.25 * off):
             r["yld_yahoo"] = y
@@ -723,11 +723,21 @@ OECD_AREA = {"CHN": "CHN", "JPN": "JPN", "GBR": "GBR", "IND": "IND", "CAN": "CAN
              "DEU": "DEU", "FRA": "FRA", "USA": "USA"}
 
 
+def _deep_merge(a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
+    for k, v in b.items():
+        if k in a and isinstance(a[k], dict) and isinstance(v, dict):
+            _deep_merge(a[k], v)
+        else:
+            a[k] = v
+    return a
+
+
 def _merge_pairs(pairs):
+    # OECD SDMX-JSON 有時把同一序列分拆成多個重複鍵：逐層合併，避免後者覆蓋前者的觀察值
     out: Dict[str, Any] = {}
     for k, v in pairs:
         if k in out and isinstance(out[k], dict) and isinstance(v, dict):
-            out[k].update(v)
+            _deep_merge(out[k], v)
         else:
             out[k] = v
     return out
