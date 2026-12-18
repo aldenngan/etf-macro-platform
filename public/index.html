@@ -648,24 +648,27 @@
       <div class="section-header">
         <div>
           <h2>港美 ETF 庫與 ETF 配置方案</h2>
-          <p>覆蓋港股及美股上市 ETF：大盤指數、地域、主題/行業、指數備兌 (Covered Call)、派息/收益、商品及美國國債/現金七大類。價格、總回報、波幅、回撤與過去 12 個月派息率每日香港時間上午 9 時自動更新；ETF 庫每月最後一日自動納入新上市 ETF。</p>
+          <p>填寫客戶資料，一鍵產生港美 ETF 配置方案；數據每日更新。</p>
         </div>
         <div><span class="badge badge-gold" id="etf-updated-badge">數據更新：--</span></div>
       </div>
 
+      <div class="subnav no-print" role="tablist" aria-label="ETF 配置分頁">
+        <button type="button" class="subnav-btn active" data-sub="plan">建立方案</button>
+        <button type="button" class="subnav-btn" data-sub="lib">ETF 庫</button>
+        <button type="button" class="subnav-btn" data-sub="cmp">組合比較</button>
+      </div>
+
+      <div class="subpanel active" data-sub="plan">
       <!-- Client Profile Form -->
       <div class="card" style="margin-bottom:18px;" id="etf-client-card">
         <div class="card-title-row">
           <div>
             <h3 class="card-title">客戶資料（ETF 配置專用）</h3>
-            <div class="card-subtitle">填寫目標回報、可承受回撤及現金流需要，系統自動判斷對應風險評級；按「產生配置建議」。建議結合未來 12 個月各經濟體展望及主題觀點（見分頁 03），並以壓力情景控制回撤。</div>
+            <div class="card-subtitle">填寫以下 6 項，系統自動判斷風險評級，再按「產生配置建議」。</div>
           </div>
         </div>
         <div class="etf-form">
-          <div class="form-group">
-            <label for="ef-client-name">客戶名稱（列印用）</label>
-            <input id="ef-client-name" class="text-input" type="text" value="尊貴私人銀行客戶" />
-          </div>
           <div class="form-group ef-span2">
             <label for="ef-capital">投資本金</label>
             <div class="ef-inline">
@@ -706,25 +709,34 @@
             </select>
             <div class="etf-sub" id="ef-tax-hint"></div>
           </div>
-          <div class="form-group ef-span2">
-            <label>對應風險評級（按目標回報及可承受回撤自動判斷）</label>
+          <div class="form-group ef-risk">
+            <label>對應風險評級（自動判斷）</label>
             <div class="risk-derived" id="ef-risk-box"></div>
           </div>
-          <div class="form-group">
-            <label>上市地偏好</label>
-            <div class="segmented" id="etf-mkt-pref">
-              <button type="button" data-v="mixed" class="active">港美混合</button>
-              <button type="button" data-v="HK">港股優先</button>
-              <button type="button" data-v="US">美股優先</button>
-            </div>
+          <details class="fold ef-adv ef-span4">
+            <summary>進階設定 <span class="etf-sub">客戶名稱（列印用）、上市地偏好、國債配置方式</span></summary>
+            <div class="etf-form ef-adv-grid">
+              <div class="form-group">
+            <label for="ef-client-name">客戶名稱（列印用）</label>
+            <input id="ef-client-name" class="text-input" type="text" value="尊貴私人銀行客戶" />
           </div>
           <div class="form-group">
-            <label>國債配置方式</label>
-            <div class="segmented" id="etf-ust-mode">
-              <button type="button" data-v="engine" class="active">一般國債 ETF</button>
-              <button type="button" data-v="ladder">目標到期階梯</button>
+                <label>上市地偏好</label>
+                <div class="segmented" id="etf-mkt-pref">
+                  <button type="button" data-v="mixed" class="active">港美混合</button>
+                  <button type="button" data-v="HK">港股優先</button>
+                  <button type="button" data-v="US">美股優先</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>國債配置方式</label>
+                <div class="segmented" id="etf-ust-mode">
+                  <button type="button" data-v="engine" class="active">一般國債 ETF</button>
+                  <button type="button" data-v="ladder">目標到期階梯</button>
+                </div>
+              </div>
             </div>
-          </div>
+          </details>
           <div class="form-group ef-action ef-span4">
             <button class="btn btn-gold" type="button" id="ef-run">產生配置建議</button>
           </div>
@@ -750,7 +762,14 @@
               <button type="button" data-v="manual">手動調整</button>
             </div>
           </div>
-          <div class="rec-tools">
+          <div class="form-group">
+            <label>持倉表</label>
+            <div class="segmented" id="etf-edit-mode">
+              <button type="button" data-v="view" class="active">檢視</button>
+              <button type="button" data-v="edit">調整組合</button>
+            </div>
+          </div>
+          <div class="rec-tools edit-only">
             <select class="text-input" id="etf-add-select" style="max-width:260px;"></select>
             <button class="btn btn-sm btn-outline" type="button" id="etf-tax-optimize">採用全部稅後較佳 ETF</button>
             <button class="btn btn-sm btn-outline" type="button" id="etf-normalize">權重正規化至 100%</button>
@@ -758,9 +777,12 @@
           </div>
         </div>
         <div class="rec-summary" id="etf-rec-summary"></div>
-        <div class="kpi-grid" id="etf-plan-kpis" style="margin:14px 0;"></div>
-        <div class="table-scroll" style="margin-bottom:14px;">
-          <table class="mini-table hist-table" id="etf-hist-table"></table>
+        <div class="plan-top">
+          <div class="kpi-grid" id="etf-plan-kpis"></div>
+          <div class="plan-mix">
+            <h4 class="sub-h">資產分佈</h4>
+            <div class="chart-box" style="height:230px;"><canvas id="etf-plan-mix-chart"></canvas></div>
+          </div>
         </div>
         <div class="table-scroll">
           <table class="data-table" id="etf-plan-table">
@@ -772,55 +794,41 @@
             <tfoot id="etf-plan-foot"></tfoot>
           </table>
         </div>
-        <div class="grid-2" style="margin:16px 0;">
-          <div>
-            <h4 class="sub-h">壓力情景測試（對比可承受回撤）</h4>
-            <table class="mini-table" id="etf-scen-table"></table>
-            <h4 class="sub-h" style="margin-top:14px">未來 12 個月主題觀點與組合曝險</h4>
-            <div id="etf-theme-list"></div>
-          </div>
-          <div>
-            <h4 class="sub-h">組合結構</h4>
-            <div class="chart-box" style="height:250px;"><canvas id="etf-plan-mix-chart"></canvas></div>
-            <h4 class="sub-h" style="margin-top:10px">近 10 年回測：所選 ETF vs 60/40（月度總回報）</h4>
-            <div class="chart-box" style="height:230px;"><canvas id="etf-plan-bt-chart"></canvas></div>
-          </div>
+        <div class="plan-folds">
+          <details class="fold">
+            <summary>歷史回測 <span class="etf-sub">3／5／10 年及 1975 年至今；所選 ETF vs 60/40</span></summary>
+            <div class="table-scroll" style="margin:10px 0 14px;"><table class="mini-table hist-table" id="etf-hist-table"></table></div>
+            <div class="chart-box" style="height:240px;"><canvas id="etf-plan-bt-chart"></canvas></div>
+          </details>
+          <details class="fold">
+            <summary>壓力情景測試與主題曝險 <span class="etf-sub">對比可承受回撤；未來 12 個月主題觀點</span></summary>
+            <div class="grid-2" style="margin-top:10px;">
+              <div><h4 class="sub-h">壓力情景測試（對比可承受回撤）</h4><table class="mini-table" id="etf-scen-table"></table></div>
+              <div><h4 class="sub-h">未來 12 個月主題觀點與組合曝險</h4><div id="etf-theme-list"></div></div>
+            </div>
+          </details>
+          <details class="fold">
+            <summary>適合性、貨幣、流動性、稅務及執行建議 <span class="etf-sub">客戶須知、股息稅、美國遺產稅、建倉與再平衡</span></summary>
+            <div id="etf-client-notes"></div>
+          </details>
+          <details class="fold">
+            <summary>方法與披露</summary>
+            <div class="callout callout-navy" id="etf-plan-notes" style="margin-top:10px;"></div>
+          </details>
         </div>
-        <div id="etf-client-notes"></div>
-        <div class="callout callout-navy" id="etf-plan-notes"></div>
+      </div>
       </div>
 
+      <div class="subpanel" data-sub="lib">
       <!-- Theme -> sector ETF picks -->
       <div class="card" style="margin-bottom:18px;" id="etf-theme-card">
         <div class="card-title-row">
           <div>
             <h3 class="card-title">12 個月主題行情 → 對應行業 ETF</h3>
-            <div class="card-subtitle">按研究部對未來 12 個月的主題判斷，列出每個主題下可用的細分行業 ETF（港美股）。點擊代號查看詳情及 5 年走勢；「加入 2%」會加到上面的組合（切換為自訂權重），可再調整比重。稅後派息按所選稅務居民身份計算。</div>
+            <div class="card-subtitle">按研究部對未來 12 個月的主題判斷，列出每個主題下可用的細分行業 ETF（港美股）。點擊代號查看詳情及 5 年走勢；「加入 2%」會加入「建立方案」的組合（切換為手動調整），可再調整比重。每組先列頭 3 隻。稅後派息按所選稅務居民身份計算。</div>
           </div>
         </div>
         <div id="etf-theme-picks"></div>
-      </div>
-
-      <!-- Compare Existing Portfolio -->
-      <div class="card" style="margin-bottom:18px;" id="etf-compare-card">
-        <div class="card-title-row">
-          <div>
-            <h3 class="card-title">比較客戶現有組合 vs 建議組合</h3>
-            <div class="card-subtitle">每行輸入一項持倉：代號／類別 + 金額（或百分比）。支援 ETF 代號（如 VOO、2800、3466.HK），以及「現金」「美股個股」「科技股」「港股個股」「債券」「高息債」「股票基金」「債券基金」「黃金」「結構性產品」等類別（以代表性 ETF 近似）。</div>
-          </div>
-        </div>
-        <div class="cmp-input">
-          <textarea id="cmp-text" class="text-input" rows="7" spellcheck="false">現金 2,000,000
-美股個股 3,000,000
-港股個股 2,500,000
-股票基金 1,500,000
-債券 1,000,000</textarea>
-          <div class="cmp-side">
-            <button class="btn btn-gold" type="button" id="cmp-run">分析並比較</button>
-            <div class="etf-sub" id="cmp-parse-msg"></div>
-          </div>
-        </div>
-        <div id="cmp-out"></div>
       </div>
 
       <!-- UST Ladder -->
@@ -865,18 +873,45 @@
             <tbody id="etf-body"></tbody>
           </table>
         </div>
-        <div id="etf-modal" class="etf-modal" hidden>
-          <div class="etf-modal-backdrop" data-close="1"></div>
-          <div class="etf-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="etf-modal-title">
-            <div class="etf-modal-head">
-              <div><h3 id="etf-modal-title">--</h3><div class="etf-sub" id="etf-modal-sub"></div></div>
-              <div class="etf-modal-actions">
-                <button class="btn btn-sm btn-outline" type="button" id="etf-modal-print">列印此 ETF 資料</button>
-                <button class="btn btn-sm btn-outline" type="button" data-close="1">關閉 ✕</button>
-              </div>
-            </div>
-            <div class="etf-modal-body" id="etf-modal-body"></div>
+      </div>
+      </div>
+
+      <div class="subpanel" data-sub="cmp">
+      <!-- Compare Existing Portfolio -->
+      <div class="card" id="etf-compare-card">
+        <div class="card-title-row">
+          <div>
+            <h3 class="card-title">比較客戶現有組合 vs 建議組合</h3>
+            <div class="card-subtitle">每行輸入一項持倉：代號／類別 + 金額（或百分比）。支援 ETF 代號（如 VOO、2800、3466.HK），以及「現金」「美股個股」「科技股」「港股個股」「債券」「高息債」「股票基金」「債券基金」「黃金」「結構性產品」等類別（以代表性 ETF 近似）。</div>
           </div>
+        </div>
+        <div class="cmp-input">
+          <textarea id="cmp-text" class="text-input" rows="7" spellcheck="false">現金 2,000,000
+美股個股 3,000,000
+港股個股 2,500,000
+股票基金 1,500,000
+債券 1,000,000</textarea>
+          <div class="cmp-side">
+            <button class="btn btn-gold" type="button" id="cmp-run">分析並比較</button>
+            <div class="etf-sub" id="cmp-parse-msg"></div>
+          </div>
+        </div>
+        <div id="cmp-out"></div>
+      </div>
+
+      </div>
+
+        <div id="etf-modal" class="etf-modal" hidden>
+        <div class="etf-modal-backdrop" data-close="1"></div>
+        <div class="etf-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="etf-modal-title">
+          <div class="etf-modal-head">
+            <div><h3 id="etf-modal-title">--</h3><div class="etf-sub" id="etf-modal-sub"></div></div>
+            <div class="etf-modal-actions">
+              <button class="btn btn-sm btn-outline" type="button" id="etf-modal-print">列印此 ETF 資料</button>
+              <button class="btn btn-sm btn-outline" type="button" data-close="1">關閉 ✕</button>
+            </div>
+          </div>
+          <div class="etf-modal-body" id="etf-modal-body"></div>
         </div>
       </div>
     </section>

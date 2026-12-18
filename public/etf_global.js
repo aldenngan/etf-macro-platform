@@ -537,18 +537,21 @@
     const pf = (PROFILES && PROFILES.profiles) || {};
     const list = g.etfs.map(t => S.byT[t]).filter(e => e && e.ok !== false);
     if (!list.length) return '';
-    return `<div class="tp-group"><div class="tp-title">${esc(g.name)}${g.note ? `<span class="etf-sub"> — ${esc(g.note)}</span>` : ''}</div>
+    const showAll = (S.tpShowAll || (S.tpShowAll = new Set())).has(g.name);
+    const SHOW = 3;
+    return `<div class="tp-group${showAll ? ' show-all' : ''}" data-g="${esc(g.name)}"><div class="tp-title">${esc(g.name)}${g.note ? `<span class="etf-sub"> — ${esc(g.note)}</span>` : ''}</div>
       <div class="table-scroll"><table class="mini-table tp-table"><thead><tr><th>ETF</th><th class="num">1年</th><th class="num">3年年化</th><th class="num">1年波幅</th><th class="num">1年最大回撤</th><th class="num">規模(US$)</th><th class="num">費用</th><th class="num">稅後派息</th><th class="num">日均成交(US$)</th><th></th></tr></thead><tbody>${list.map(e => {
         const p = pf[e.t] || {};
         const er = (isNum(p.er_official) ? p.er_official : isNum(p.net_er) ? p.net_er : p.er);
         const lowLiq = (advUsd(e) || 0) < 1e6;
         const young = e.inception && (Date.now() - new Date(e.inception + '-01')) / (365.25 * 864e5) < 1;
-        return `<tr class="${lowLiq ? 'tp-low' : ''}"><td><button type="button" class="btn-link tp-detail" data-t="${esc(e.t)}"><strong>${esc(tkr(e.t))}</strong></button> ${esc(e.zh)}${e.m === 'HK' ? ' <span class="badge badge-sm">港</span>' : ''}${young ? ' <span class="badge badge-sm badge-warn">新上市</span>' : ''}${lowLiq ? ' <span class="badge badge-sm badge-warn">流動性低</span>' : ''}</td>
+        const more = list.indexOf(e) >= SHOW && !held.has(e.t);
+        return `<tr class="${lowLiq ? 'tp-low' : ''}${more ? ' tp-more' : ''}"><td><button type="button" class="btn-link tp-detail" data-t="${esc(e.t)}"><strong>${esc(tkr(e.t))}</strong></button> ${esc(e.zh)}${e.m === 'HK' ? ' <span class="badge badge-sm">港</span>' : ''}${young ? ' <span class="badge badge-sm badge-warn">新上市</span>' : ''}${lowLiq ? ' <span class="badge badge-sm badge-warn">流動性低</span>' : ''}</td>
           <td class="num ${cls(e.r1y ?? e.r_si)}">${isNum(e.r1y) ? pct(e.r1y, 1, true) : isNum(e.r_si) ? `${pct(e.r_si, 1, true)}<div class="etf-sub">上市至今</div>` : '沒有數據'}</td><td class="num ${cls(e.r3y)}">${pct(e.r3y, 1, true)}</td><td class="num">${pct(e.vol1y, 0)}</td><td class="num neg">${pct(e.mdd1y, 0)}</td>
           <td class="num">${isNum(e.aum_usd) ? fmtUsdShort(e.aum_usd) : '沒有數據'}</td><td class="num">${isNum(er) ? er.toFixed(2) + '%' : '沒有數據'}</td>
           <td class="num">${isNum(e.yld) ? pct(atYld(e, res), 2) : '沒有數據'}</td><td class="num">${fmtAdv(e)}</td>
-          <td>${held.has(e.t) ? '<span class="chk-ok">✓ 已持有</span>' : `<button type="button" class="btn-link tp-add" data-t="${esc(e.t)}">＋ 加入 2%</button>`}</td></tr>`;
-      }).join('')}</tbody></table></div></div>`;
+          <td>${held.has(e.t) ? '<span class="chk-ok">✓ 已在組合</span>' : `<button type="button" class="btn-link tp-add" data-t="${esc(e.t)}">＋ 加入 2%</button>`}</td></tr>`;
+      }).join('')}</tbody></table></div>${list.length > SHOW ? `<button type="button" class="btn-link tp-more-btn">${showAll ? '只顯示頭 3 隻' : `顯示全部 ${list.length} 隻`}</button>` : ''}</div>`;
   }
 
   function taxTag(e, res) {
@@ -669,13 +672,20 @@
     rows.forEach((r, i) => { (byBlock[r.block] = byBlock[r.block] || []).push({ ...r, Wn: m.W[i] }); });
     const econName = c => { const e = (S.d.global.economies || []).find(x => x.code === c); return e ? `${e.flag || ''}${e.zh}` : c; };
     const order = S.model.blocks.map(b => b.key);
-    const editable = true;
+    const editable = !!S.editMode;
+    const card = $('etf-plan-card');
+    if (card) card.classList.toggle('is-editing', editable);
+    document.querySelectorAll('#etf-edit-mode button').forEach(b => b.classList.toggle('active', (b.dataset.v === 'edit') === editable));
     const body = order.filter(k => byBlock[k]).map(k => {
       const b = B[k];
       const rs = byBlock[k];
       const bw = rs.reduce((a, r) => a + r.w, 0);
       const etfCells = rs.map(r => {
         const e = S.byT[r.t];
+        if (!editable) {
+          return `<div class="etf-pick etf-pick-view"><div><a href="#" class="detail-link" data-detail="${esc(r.t)}"><strong>${esc(tkr(r.t))}</strong></a> ${esc(e.zh)}${e.m === 'HK' ? '（港）' : ''} ${etfFlags(e)}</div>
+            <span class="etf-sub">${(r.w * 100).toFixed(1)}% · ${M(cap * r.w)} · 稅後派息 ${pct(atYld(e, client.residency), 2)}</span> ${taxTag(e, client.residency)}</div>`;
+        }
         const opts = candidatesForBlock(k, r.t).map(c => `<option value="${esc(c.t)}" ${c.t === r.t ? 'selected' : ''}>${esc(tkr(c.t))} ${esc(c.zh)}${c.m === 'HK' ? '（港）' : ''}</option>`).join('');
         return `<div class="etf-pick"><div class="pick-row"><select class="etf-swap" data-key="${esc(r.key)}">${opts}</select>
           ${editable ? `<input class="w-input" type="number" min="0" max="100" step="0.5" value="${(r.w * 100).toFixed(1)}" data-key="${esc(r.key)}" aria-label="權重 %"/><span class="w-unit">%</span><button type="button" class="w-del" data-key="${esc(r.key)}" title="移除">✕</button>` : ''}</div>
@@ -692,7 +702,7 @@
         <td class="num">${pct(b.er12m, 1)}</td>
         <td class="num">${pct(yb, 2)}</td>
         <td class="num">${M(cap * bw * yb / 100)}</td>
-        <td class="why-cell">${esc(b.why)}<div class="econ-chips">${(b.economies || []).map(c => `<a href="#" class="econ-chip" data-econ="${c}">${esc(econName(c))}</a>`).join('')}</div></td>
+        <td class="why-cell">${editable ? esc(b.why) : `<details class="why-fold"><summary>查看理由</summary>${esc(b.why)}</details>`}<div class="econ-chips">${(b.economies || []).map(c => `<a href="#" class="econ-chip" data-econ="${c}">${esc(econName(c))}</a>`).join('')}</div></td>
       </tr>`;
     }).join('');
     $('etf-plan-body').innerHTML = body;
@@ -1048,6 +1058,16 @@
   function toManual() {
     if (S.optMode !== 'manual') { S.optMode = 'manual'; }
   }
+  function toast(msg) {
+    let t = document.getElementById('etf-toast');
+    if (!t) { t = document.createElement('div'); t.id = 'etf-toast'; t.className = 'etf-toast no-print'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+  function setEditMode(on) {
+    S.editMode = !!on;
+    renderPlan();
+  }
 
   function bindPlanEditing() {
     const body = $('etf-plan-body');
@@ -1087,6 +1107,13 @@
       renderPlan();
     });
     $('etf-theme-picks').addEventListener('click', ev => {
+      const mb = ev.target.closest('.tp-more-btn');
+      if (mb) {
+        const g = mb.closest('.tp-group'); const k = g.dataset.g; S.tpShowAll = S.tpShowAll || new Set();
+        if (S.tpShowAll.has(k)) S.tpShowAll.delete(k); else S.tpShowAll.add(k);
+        g.classList.toggle('show-all'); mb.textContent = g.classList.contains('show-all') ? '只顯示頭 3 隻' : `顯示全部 ${g.querySelectorAll('tbody tr').length} 隻`;
+        return;
+      }
       const d = ev.target.closest('.tp-detail');
       if (d) { showDetail(d.dataset.t); return; }
       const a = ev.target.closest('.tp-add');
@@ -1096,6 +1123,7 @@
         toManual();
         S.rows.push({ block: guessBlock(S.byT[t]), t, w: 0.02, key: `add|${t}` });
         renderPlan();
+        toast(`已把 ${tkr(t)} 以 2% 加入組合（可到「建立方案」調整比重）`);
       }
     });
     $('etf-theme-picks').addEventListener('toggle', ev => {
@@ -1105,6 +1133,38 @@
       if (dd.open) S.themeOpen.add(i); else S.themeOpen.delete(i);
     }, true);
     $('cmp-run').addEventListener('click', () => { S.cmpActive = true; renderCompare(); });
+    // 分頁：建立方案／ETF 庫／組合比較
+    const subBtns = document.querySelectorAll('.subnav-btn');
+    const showSub = k => {
+      subBtns.forEach(b => b.classList.toggle('active', b.dataset.sub === k));
+      document.querySelectorAll('#panel-etf .subpanel').forEach(p => p.classList.toggle('active', p.dataset.sub === k));
+      try { localStorage.setItem('etf-sub', k); } catch (e) { /* 私隱模式 */ }
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 30);
+    };
+    subBtns.forEach(b => b.addEventListener('click', () => showSub(b.dataset.sub)));
+    try { const k = localStorage.getItem('etf-sub'); if (k && k !== 'plan' && document.querySelector(`.subnav-btn[data-sub="${k}"]`)) showSub(k); } catch (e) { /* 私隱模式 */ }
+    S.showSub = showSub;
+    $('etf-edit-mode').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setEditMode(b.dataset.v === 'edit')));
+    // 摺疊區打開時，令圖表按新尺寸重繪
+    document.querySelectorAll('#panel-etf details.fold').forEach(d => d.addEventListener('toggle', () => { if (d.open) setTimeout(() => window.dispatchEvent(new Event('resize')), 30); }));
+    // 列印：顯示「建立方案」、展開所有摺疊區、持倉表用檢視模式
+    let printState = null;
+    window.addEventListener('beforeprint', () => {
+      if (document.body.classList.contains('print-etf')) return;
+      const cur = document.querySelector('.subnav-btn.active');
+      printState = { sub: cur ? cur.dataset.sub : 'plan', edit: !!S.editMode, open: [...document.querySelectorAll('#panel-etf details.fold')].map(d => d.open) };
+      document.querySelectorAll('#panel-etf .subpanel').forEach(p => p.classList.toggle('active', p.dataset.sub === 'plan'));
+      document.querySelectorAll('#panel-etf details.fold').forEach(d => { d.open = true; });
+      if (S.editMode) { S.editMode = false; renderPlan(); }
+      document.querySelectorAll('#etf-plan-body .why-fold').forEach(d => { d.open = true; });
+    });
+    window.addEventListener('afterprint', () => {
+      if (!printState) return;
+      const st = printState; printState = null;
+      document.querySelectorAll('#panel-etf details.fold').forEach((d, i) => { d.open = st.open[i]; });
+      showSub(st.sub);
+      if (st.edit) { S.editMode = true; renderPlan(); }
+    });
     $('etf-tax-optimize').addEventListener('click', () => {
       const res = (S.client || readClient()).residency;
       let n = 0;
@@ -1125,7 +1185,7 @@
     });
     $('etf-reset').addEventListener('click', () => { S.optMode = 'sharpe'; S.overrides = {}; recompute(); });
     $('etf-opt-mode').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-      if (b.dataset.v === 'manual') { S.optMode = 'manual'; renderPlan(); return; }
+      if (b.dataset.v === 'manual') { S.optMode = 'manual'; S.editMode = true; renderPlan(); return; }
       S.optMode = b.dataset.v; S.overrides = {}; recompute();
     }));
     // 加入 ETF 下拉

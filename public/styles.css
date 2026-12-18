@@ -1225,3 +1225,52 @@ button.dq-badge { cursor:pointer; }
 .dq-sum { display:flex; gap:8px; margin:10px 0 6px; }
 .dq-table td { vertical-align:top; font-size:.8rem; }
 .dq-table td:nth-child(-n+2) { white-space:nowrap; }
+
+/* ---------- 第 01 頁精簡版面（2026-12） ---------- */
+.subnav { display: flex; gap: 6px; margin: 4px 0 18px; border-bottom: 1px solid var(--border-hairline, #E2E8F0); }
+.subnav-btn { appearance: none; background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 18px; font: inherit; font-size: 0.95rem; font-weight: 600; color: var(--ink-secondary, #475569); cursor: pointer; margin-bottom: -1px; }
+.subnav-btn:hover { color: var(--ink-primary, #0F172A); }
+.subnav-btn.active { color: var(--ink-primary, #0F172A); border-bottom-color: var(--accent-gold, #A67C2E); }
+.subpanel { display: none; }
+.subpanel.active { display: block; }
+.subpanel > .card { margin-bottom: 18px; }
+details.fold { border: 1px solid var(--border-hairline, #E2E8F0); border-radius: 10px; background: #fff; padding: 0 16px; margin-top: 10px; }
+details.fold > summary { cursor: pointer; list-style: none; padding: 13px 0; font-weight: 600; font-size: 0.92rem; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: '▸'; color: var(--accent-gold, #A67C2E); transition: transform .15s; display: inline-block; }
+details.fold[open] > summary::before { transform: rotate(90deg); }
+details.fold[open] { padding-bottom: 14px; }
+details.fold > summary .etf-sub { font-weight: 400; }
+.plan-folds { margin-top: 16px; }
+.etf-form details.ef-adv { margin-top: 0; }
+.etf-form .ef-adv-grid { margin-top: 0; padding-bottom: 4px; }
+.plan-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin: 14px 0; align-items: start; }
+.plan-top .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.plan-mix { border: 1px solid var(--border-hairline, #E2E8F0); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.plan-mix .sub-h { margin: 0 0 4px; }
+@media (max-width: 1100px) { .plan-top { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .plan-top .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#etf-plan-card:not(.is-editing) .edit-only { display: none !important; }
+.etf-pick-view { padding: 4px 0; }
+.etf-pick-view + .etf-pick-view { border-top: 1px dashed var(--border-hairline, #E2E8F0); margin-top: 4px; }
+.why-fold > summary { cursor: pointer; color: var(--accent-blue, #1D4ED8); font-size: 0.76rem; }
+.why-fold[open] > summary { margin-bottom: 4px; }
+#etf-plan-card:not(.is-editing) .why-cell { min-width: 120px; }
+.tp-group:not(.show-all) tr.tp-more { display: none; }
+.tp-more-btn { margin: 4px 0 8px; font-size: 0.8rem; }
+.etf-toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: #0F172A; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 0.86rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 2000; }
+.etf-toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media print {
+  .subnav, .etf-toast { display: none !important; }
+  #panel-etf .subpanel[data-sub="plan"] { display: block !important; }
+  #panel-etf .subpanel[data-sub="lib"], #panel-etf .subpanel[data-sub="cmp"] { display: none !important; }
+  details.fold { border: 0; padding: 0; }
+  details.fold > summary::before { content: none; }
+  .why-fold > summary { display: none; }
+}
+.etf-form .ef-risk .risk-derived { padding: 8px 10px; }
+.etf-form .ef-risk .risk-derived * { font-size: 0.74rem; }
+.plan-top { grid-template-columns: minmax(0, 1fr) 340px; }
+@media (max-width: 1100px) { .plan-top { grid-template-columns: minmax(0, 1fr); } .plan-mix { max-width: 520px; } }
+@media (max-width: 700px) { .plan-top .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .subnav-btn { padding: 10px 12px; } }
+@media (max-width: 420px) { .plan-top .kpi-grid { grid-template-columns: minmax(0, 1fr); } }
