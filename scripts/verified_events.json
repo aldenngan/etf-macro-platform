@@ -2,8 +2,21 @@
   "_doc": "已用第二數據源（TradingView）人手核實為真實市況的走勢圖大幅跳變，數據異常報告不再列為警告（改列為已核實資料）。",
   "jumps": {
     "SMCX": [
-      {"date": "2024-11-01", "note": "Supermicro（SMCI）核數師辭任後股價急挫，2 倍槓桿 ETF 單週跌約 78%", "source": "TradingView 週線核對（2026-12-18）：SMCX 383.6 → 84.4"},
-      {"date": "2024-11-22", "note": "Supermicro 委任新核數師後股價單週升約 78%，2 倍槓桿 ETF 單週升約 178%", "source": "TradingView 週線核對（2026-12-18）：SMCI 18.58 → 33.15"}
+      {
+        "date": "2024-11-01",
+        "note": "Supermicro（SMCI）核數師辭任後股價急挫，2 倍槓桿 ETF 單週跌約 78%",
+        "source": "TradingView 週線核對（2026-12-18）：SMCX 383.6 → 84.4"
+      },
+      {
+        "date": "2024-11-22",
+        "note": "Supermicro 委任新核數師後股價單週升約 78%，2 倍槓桿 ETF 單週升約 178%",
+        "source": "TradingView 週線核對（2026-12-18）：SMCI 18.58 → 33.15"
+      },
+      {
+        "date": "2026-06-12",
+        "note": "2 倍槓桿 SMCI ETF 單週跌約 56%（相關股價大跌）",
+        "source": "TradingView 週線核對（2026-12-18）：SMCX 23.22 → 10.26，與本站數據一致"
+      }
     ]
   }
 }

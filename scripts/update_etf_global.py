@@ -161,6 +161,12 @@ MONTHS_60 = month_list(121)  # 121 個月末價 → 120 個月度回報（最後
 def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
     sym = meta_u["t"]
     res = yahoo_chart(sym, "10y", "1d")
+    # 數據源偶爾對 10 年範圍只回傳極少數據（如 3093.HK）：改用其他範圍再取
+    for rng in ("max", "5y", "2y"):
+        if sum(1 for c in (((res.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []) if c) >= 5:
+            break
+        time.sleep(1)
+        res = yahoo_chart(sym, rng, "1d")
     meta = res.get("meta", {})
     ts_raw = res.get("timestamp") or []
     q = (res.get("indicators", {}).get("quote") or [{}])[0]
@@ -753,7 +759,7 @@ def fetch_oecd_cpi() -> Dict[str, Dict[str, Any]]:
                 out[area] = {"v": r2(best[1], 2), "date": best[0], "src": "OECD 消費物價（按年）"}
     except Exception as e:  # noqa: BLE001
         print(f"  [OECD] CPI failed: {e}", file=sys.stderr)
-    print(f"[OECD] CPI: {sorted(out)}")
+    print("[OECD] CPI: " + ", ".join(f"{k} {v['date']} {v['v']}" for k, v in sorted(out.items())))
     return out
 
 
