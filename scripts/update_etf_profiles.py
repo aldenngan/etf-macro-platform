@@ -461,7 +461,14 @@ def fetch_issuer_data() -> Dict[str, Dict[str, Any]]:
             if asof_r:
                 a = str(int(asof_r))
                 asof_s = f"{a[:4]}-{a[4:6]}-{a[6:8]}" if len(a) == 8 else None
-            out[t] = {"aum_usd": aum, "er": er, "asof": asof_s, "src": "iShares 官網"}
+            yld = _num(rec.get("twelveMonTrlYield"))
+            yasof = rec.get("twelveMonTrlYieldAsOf")
+            try:
+                yasof = datetime.strptime(str(yasof), "%b %d, %Y").strftime("%Y-%m-%d") if yasof else None
+            except ValueError:
+                yasof = None
+            out[t] = {"aum_usd": aum, "er": er, "asof": asof_s, "src": "iShares 官網",
+                      "yld12": yld if yld is not None and 0 <= yld < 60 else None, "yld12_asof": yasof}
             n += 1
         print(f"[ISSUER] iShares: {n} funds")
     except Exception as e:  # noqa: BLE001
@@ -492,7 +499,7 @@ def fetch_issuer_data() -> Dict[str, Dict[str, Any]]:
 def apply_issuer_data(out: Dict[str, Any], uni) -> None:
     iss = fetch_issuer_data()
     for p in out.values():
-        for k in ("aum_src", "aum_asof", "er_official", "er_src"):
+        for k in ("aum_src", "aum_asof", "er_official", "er_src", "yld12_official", "yld12_asof", "yld12_src"):
             p.pop(k, None)
     n_aum = n_er = 0
     for u in uni:
@@ -512,6 +519,10 @@ def apply_issuer_data(out: Dict[str, Any], uni) -> None:
             p["aum_asof"] = d.get("asof")
             p.pop("aum_note", None)
             n_aum += 1
+        if d.get("yld12") is not None:
+            p["yld12_official"] = round(d["yld12"], 3)
+            p["yld12_asof"] = d.get("yld12_asof")
+            p["yld12_src"] = d["src"]
         if d.get("er") is not None and 0 <= d["er"] < 10:
             p["er_official"] = round(d["er"], 4)
             p["er_src"] = d["src"] + (f"・{d['er_label']}" if d.get("er_label") else "")

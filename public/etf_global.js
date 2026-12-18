@@ -78,6 +78,8 @@
     if (e.sub === '貨幣市場' && !(e.yld > 0)) f.push('<span class="etf-flag" title="累積型：不派息，回報反映於價格">累積型</span>');
     if (e.yld_note) f.push(`<span class="etf-flag ${e.yld == null ? 'flag-crimson' : ''}" title="${esc(e.yld_note)}">${e.yld == null ? '派息待核' : '派息估算'}</span>`);
     if (e.stale) f.push('<span class="etf-flag" title="本次未能更新，顯示上次數據">舊數據</span>');
+    if (e.last_trade && e.last_trade === e.date && (Date.now() - new Date(e.date)) / 864e5 > 6) f.push(`<span class="etf-flag flag-amber" title="多日沒有成交，價格為 ${esc(e.last_trade)} 最近一次成交價">成交疏落</span>`);
+    if (isNum(e.yld_special) && e.yld_special > 0) f.push(`<span class="etf-flag" title="過去 12 個月另有特別分派，相當於 ${e.yld_special.toFixed(1)}%，不計入派息率及現金流">特別分派</span>`);
     return f.join('');
   };
 
@@ -1515,7 +1517,7 @@
       kpi('總開支比率', isNum(er) ? `${er.toFixed(2)}%` : '沒有數據', !isNum(er) ? '數據源未提供，請參閱產品資料概要 (KFS)' : `${p.er_src && isNum(p.er_official) ? `數據源：${esc(p.er_src)}` : '數據源：Yahoo Finance'}${isNum(p.turnover) ? ` · 組合周轉率 ${p.turnover.toFixed(0)}%` : ''}`),
       kpi('成立日期', incep || '沒有數據', isNum(yrs) ? `已成立 ${yrs.toFixed(1)} 年` : ''),
       kpi(longLabel, `<span class="${cls(longVal)}">${pct(longVal, 2, true)}</span>`, under10 ? `成立未滿 10 年 · 成立於 ${incep || '沒有數據'}` : `成立至今年化 ${pct(p.ann_si, 2, true)}`),
-      kpi('TTM 派息率', pct(e.yld, 2), `${esc(e.freq || '')}${isNum(p.yld_official) ? ` · 數據源年息 ${p.yld_official.toFixed(2)}%` : ''}`),
+      kpi('TTM 派息率', pct(e.yld, 2), `${esc(e.freq || '')}${isNum(e.yld_special) ? ` · 另有特別分派 ${e.yld_special.toFixed(1)}%` : ''}${e.yld_src ? `<div class="etf-sub" style="font-size:.66rem">數據源：${esc(e.yld_src)}</div>` : ''}`),
       kpi('建議產品風險評級', suggestedPrr(e), '參考用，以分銷商／私銀評級為準'),
     ].join('');
 
@@ -1613,7 +1615,9 @@
         <section class="detail-sec">
           <h4>派息紀錄</h4>
           <table class="info-table">
-            ${infoRow('過去 12 個月派息率', `${pct(e.yld, 2)}${e.yld_note ? ` <span class="etf-sub">（${esc(e.yld_note)}）</span>` : ''}`)}
+            ${infoRow('過去 12 個月派息率（經常性）', `${pct(e.yld, 2)}${e.yld_note ? ` <span class="etf-sub">（${esc(e.yld_note)}）</span>` : ''}${e.yld_info ? ` <span class="etf-sub">（${esc(e.yld_info)}）</span>` : ''}`)}
+            ${e.yld_src ? infoRow('派息率數據源', esc(e.yld_src)) : ''}
+            ${e.special_divs ? infoRow('特別分派（不計入派息率）', e.special_divs.map(d => `${d.date}：${d.amt} ${esc(ccy || '')}`).join('、') + `（相當於 ${pct(e.yld_special, 1)}；通常為資本增值分派，未必每年出現）`) : ''}
             ${infoRow('派息頻率', esc(e.freq || '沒有數據'))}
             ${infoRow('最近一次派息', e.last_div ? `${e.last_div.date}：${e.last_div.amt} ${esc(ccy || '')}` : '沒有數據')}
           </table>

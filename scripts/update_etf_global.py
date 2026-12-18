@@ -37,6 +37,7 @@ UNIVERSE_PATH = os.path.join(ROOT, "scripts", "etf_universe.json")
 OUTLOOK_PATH = os.path.join(ROOT, "public", "data", "global_outlook.json")
 OUT_PATH = os.path.join(ROOT, "public", "data", "etf_global_data.json")
 PX_DIR = os.path.join(ROOT, "public", "data", "px")
+PROFILES_PATH = os.path.join(ROOT, "public", "data", "etf_profiles.json")
 
 BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -99,7 +100,7 @@ def yahoo_chart(symbol: str, rng: str = "5y", interval: str = "1d", with_div: bo
     enc = urllib.parse.quote(symbol, safe="")
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{enc}?range={rng}&interval={interval}"
     if with_div:
-        url += "&events=div&includeAdjustedClose=true"
+        url += "&events=div%2Csplit&includeAdjustedClose=true"
     data = json.loads(curl_fetch(url))
     res = (data.get("chart") or {}).get("result")
     if not res:
@@ -198,6 +199,24 @@ def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
                         i = k
                         break
         i += 1
+    # 數據源公佈的拆股／合股事件（如 7347.HK 2026-10 的 5 合 1）：若價格未有調整（跳變幅度與比例吻合），將之前歷史按比例調整
+    for sp in ((res.get("events") or {}).get("splits") or {}).values():
+        try:
+            fac = float(sp["denominator"]) / float(sp["numerator"])  # 合股 1:5 → 舊價 ×5
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            continue
+        if fac <= 0 or abs(fac - 1) < 0.05:
+            continue
+        st = int(sp["date"])
+        i = next((k for k, t in enumerate(ts) if t >= st - 3600), None)
+        if not i or not keep[i] or not keep[i - 1]:
+            continue
+        jump = adj[i] / adj[i - 1]
+        if abs(jump / fac - 1) < 0.35:
+            for j in range(i):
+                adj[j] *= fac
+                close[j] *= fac
+            print(f"  [SPLIT] {sym}: applied {sp.get('splitRatio')} at {datetime.fromtimestamp(st, HKT):%Y-%m-%d}", file=sys.stderr)
     # 未調整的拆股/合股：單日跳變 >2.5 倍或 <0.4 倍且新水平持續（或為最新數據點）→ 將之前歷史按比例調整
     # 多輪處理：數據源有時把一次合股拆成兩段錯誤跳變（如 3008.HK 2024-12），需重複直至沒有變動
     for _pass in range(4):
@@ -224,6 +243,14 @@ def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
 
     price = float(meta.get("regularMarketPrice") or close[-1])
     now_ts = ts[-1]
+    # 最近成交時間（數據源報價時間）：日線未收錄當日但報價已有成交 → 以報價日期為準；
+    # 報價時間早於日線 → 屬成交疏落（多日無成交），記錄最近成交日
+    mt = meta.get("regularMarketTime")
+    last_trade = datetime.fromtimestamp(int(mt), HKT).strftime("%Y-%m-%d") if mt else None
+    bar_date = datetime.fromtimestamp(now_ts, HKT).strftime("%Y-%m-%d")
+    px_date = max(bar_date, last_trade) if last_trade else bar_date
+    if last_trade and last_trade < bar_date:
+        px_date = last_trade
     day = 86400
 
     # 1日變幅
@@ -272,35 +299,71 @@ def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
 
     # 派息
     divs = ((res.get("events") or {}).get("dividends") or {}).values()
-    div_list = sorted(({"ts": int(d["date"]), "amt": float(d["amount"])} for d in divs if d.get("amount")), key=lambda d: d["ts"])
-    ttm = [d for d in div_list if d["ts"] > now_ts - 365 * day]
+    raw = sorted(({"ts": int(d["date"]), "amt": float(d["amount"])} for d in divs if d.get("amount")), key=lambda d: d["ts"])
+    div_list: List[Dict[str, Any]] = []
+    for d in raw:  # 數據源重複記錄（同金額相隔 ≤5 日）只計一次
+        if div_list and d["ts"] - div_list[-1]["ts"] <= 5 * day and abs(d["amt"] / div_list[-1]["amt"] - 1) < 0.01:
+            continue
+        div_list.append(d)
+    # 特別分派：金額超過之前三年任何一次派息的 2.5 倍（通常為年底資本增值分派），不計入經常性派息率，另行列示
+    for k, d in enumerate(div_list):
+        prior = [x["amt"] for x in div_list[:k] if x["ts"] >= d["ts"] - 3 * 365 * day]
+        d["special"] = len(prior) >= 2 and d["amt"] > 2.5 * max(prior)
+    ttm_all = [d for d in div_list if d["ts"] > now_ts - 365 * day]
+    ttm = [d for d in ttm_all if not d["special"]]
+    ttm_spec = [d for d in ttm_all if d["special"]]
     ttm_sum = sum(d["amt"] for d in ttm)
     ttm_yield = ttm_sum / price * 100 if price and ttm_sum else 0.0
+    spec_yield = sum(d["amt"] for d in ttm_spec) / price * 100 if price and ttm_spec else None
     n = len(ttm)
-    # 數據缺漏檢查：若過去 24 個月派息次數顯示較高頻率，而 TTM 次數明顯偏少（數據源可能漏記），
-    # 不作任何估算，派息率標示為「沒有數據」並列入數據異常報告
-    hist24 = [d for d in div_list if d["ts"] > now_ts - 730 * day]
-    freq_hist = len(hist24) / 2.0
     yld_note = None
-    div_gap = False
-    if freq_hist >= 2 and n < freq_hist * 0.75 and ttm:
-        div_gap = True
+    yld_info = None
     freq = "月派" if n >= 10 else "季派" if n >= 3 else "半年派" if n == 2 else "年派" if n == 1 else "不派息"
     if n >= 40:
         freq = "週派"
-    # 異常派息率（數據源單位錯誤等）：備兌策略以外 >15%、或任何 >40% 視為待核實
+    if n == 0 and ttm_spec:
+        freq = "只有特別分派"
+    # 派息節奏：以之前三年經常性派息的中位相隔日數估算每年應派次數
+    reg = [d for d in div_list if not d["special"] and d["ts"] > now_ts - 3 * 365 * day]
+    gaps = sorted(reg[k]["ts"] - reg[k - 1]["ts"] for k in range(1, len(reg)))
+    med_gap = gaps[len(gaps) // 2] / day if gaps else None
+    exp_n = round(365 / med_gap) if med_gap and med_gap > 4 else None
+    amts = sorted(d["amt"] for d in reg)
+    med_amt = amts[len(amts) // 2] if amts else 0.0
+    consistent = False
+    if len(ttm) >= 4:
+        a = [d["amt"] for d in ttm]
+        mu = sum(a) / len(a)
+        cv = math.sqrt(sum((x - mu) ** 2 for x in a) / len(a)) / mu if mu else 9
+        ttm_gaps = [(ttm[k]["ts"] - ttm[k - 1]["ts"]) / day for k in range(1, len(ttm))]
+        consistent = cv < 0.6 and bool(med_gap) and max(ttm_gaps) < 1.8 * med_gap and (exp_n is None or n >= exp_n * 0.8)
+    # 港股基金常見：數據源把港元派息當作美元再乘匯率（約 7.8 倍）
+    fx_suspect = sym.endswith(".HK") and ttm_yield > 12 and 1 < ttm_yield / 7.8 < 12
+    # 異常派息率：備兌策略以外 >15%、或任何 >60%；派息紀錄齊全而金額一致（如每月／每週穩定派息）則視為真實
     is_cc = meta_u.get("cat") == "covered_call" or meta_u.get("sub") in ("美股類", "港股類")
-    is_struct_inc = meta_u.get("cat") == "structured" and meta_u.get("sub") == "單一股票期權收益"
-    if is_struct_inc:
-        if ttm_yield > 250:
+    is_struct = meta_u.get("cat") == "structured"
+    limit = 400 if is_struct else 60 if is_cc else 15
+    if ttm_yield > limit or fx_suspect:
+        if consistent and not fx_suspect and ttm_yield <= 400:
+            yld_info = f"派息率 {ttm_yield:.1f}% 偏高，但過去 12 個月 {n} 次派息節奏及金額一致，按數據源實際紀錄顯示"
+        elif fx_suspect:
+            yld_note = f"數據源派息金額疑似貨幣單位錯誤（派息率 {ttm_yield:.1f}%，約為正常水平的 7.8 倍，即港元／美元匯率），待核實"
+            ttm_yield = None
+        else:
             yld_note = f"數據源派息率 {ttm_yield:.1f}% 異常，待核實"
             ttm_yield = None
-    elif (ttm_yield > 15 and not is_cc and meta_u.get("cat") != "structured") or ttm_yield > 60:
-        yld_note = f"數據源派息率 {ttm_yield:.1f}% 異常，待核實"
-        ttm_yield = None
-    if div_gap and ttm_yield is not None:
-        yld_note = f"數據源過去 12 個月只記錄 {n} 次派息（過去 24 個月平均每年 {freq_hist:.0f} 次），派息紀錄可能不完整，待核實"
-        ttm_yield = None
+    # 紀錄缺漏：按派息節奏應有 exp_n 次但只記錄 n 次
+    # 容許每年少一次（派息日子跨年度）；特別分派若落在原定派息期，亦視作該期已派
+    exp_ok = int(exp_n * 0.92) if exp_n else None
+    if ttm_yield is not None and exp_ok and n + len(ttm_spec) < exp_ok and ttm:
+        missing = exp_ok - n - len(ttm_spec)
+        bound = missing * med_amt / price * 100 if price else 99
+        if bound <= 0.5:
+            yld_info = (f"過去 12 個月記錄 {n} 次派息（按以往節奏約 {exp_n} 次）；部分期間可能未有派息，"
+                        f"即使漏記，派息率最多低估約 {bound:.2f} 個百分點")
+        else:
+            yld_note = f"數據源過去 12 個月只記錄 {n} 次派息（按以往節奏約 {exp_n} 次），派息紀錄可能不完整，待核實"
+            ttm_yield = None
     last_div = div_list[-1] if div_list else None
 
     # 成交額（20日平均，原幣）
@@ -349,14 +412,18 @@ def etf_stats(meta_u: Dict[str, Any]) -> Dict[str, Any]:
         "name": meta.get("longName") or meta.get("shortName") or sym,
         "ccy": meta.get("currency"),
         "price": r2(price, 4),
-        "date": datetime.fromtimestamp(now_ts, HKT).strftime("%Y-%m-%d"),
+        "date": px_date, "last_trade": last_trade,
         "chg_1d": r2(chg_1d),
         "ytd": r2(ytd),
         "ytd_tr": r2(ytd_tr),
         "r1m": r2(ret_1m), "r3m": r2(ret_3m), "r6m": r2(ret_6m),
         "r1y": r2(ret_1y), "r3y": r2(ret_3y), "r5y": r2(ret_5y), "r10y": r2(ret_10y),
         "vol1y": r2(vol_1y), "mdd1y": r2(mdd_1y), "mdd3y": r2(mdd_3y),
-        "yld": r2(ttm_yield) if ttm_yield is not None else None, "yld_note": yld_note, "freq": freq, "ndiv": n,
+        "yld": r2(ttm_yield) if ttm_yield is not None else None, "yld_note": yld_note, "yld_info": yld_info,
+        "yld_special": r2(spec_yield),
+        "special_divs": [{"date": datetime.fromtimestamp(d["ts"], HKT).strftime("%Y-%m-%d"), "amt": r2(d["amt"], 4)} for d in ttm_spec] or None,
+        "div_ttm": [[datetime.fromtimestamp(d["ts"], HKT).strftime("%Y-%m-%d"), r2(d["amt"], 4)] for d in ttm_all],
+        "freq": freq, "ndiv": n,
         "last_div": ({"date": datetime.fromtimestamp(last_div["ts"], HKT).strftime("%Y-%m-%d"),
                       "amt": r2(last_div["amt"], 4)} if last_div else None),
         "adv": round(adv),
@@ -388,6 +455,41 @@ def build_etfs(prev: Dict[str, Any]) -> Dict[str, Any]:
 
     with ThreadPoolExecutor(max_workers=int(os.environ.get("ETF_WORKERS", "6"))) as ex:
         rows = list(ex.map(work, uni["etfs"]))
+    # 數據源偶有限流：首輪失敗或沿用舊數據的 ETF，稍候逐隻重試一次
+    retry = [i for i, r in enumerate(rows) if not r.get("ok") or r.get("stale")]
+    if retry:
+        print(f"[ETF] retrying {len(retry)} ETFs")
+        time.sleep(20)
+        for i in retry:
+            r2_ = work(uni["etfs"][i])
+            if r2_.get("ok") and not r2_.get("stale"):
+                rows[i] = r2_
+            time.sleep(1.5)
+    # 第二數據源：iShares 官網 12 個月往績派息率（只計收入分派，不含資本增值分派；月底數據）
+    try:
+        prof = json.load(open(PROFILES_PATH, encoding="utf-8")).get("profiles", {})
+    except Exception:  # noqa: BLE001
+        prof = {}
+    n_chk = n_fix = 0
+    for r in rows:
+        p = prof.get(r["t"]) or {}
+        off = p.get("yld12_official")
+        if off is None or not r.get("ok"):
+            continue
+        n_chk += 1
+        src = f"{p.get('yld12_src') or 'iShares 官網'} 12 個月往績派息率（截至 {p.get('yld12_asof') or '月底'}）"
+        y = r.get("yld")
+        if y is None or abs(y - off) > max(0.3, 0.25 * off):
+            r["yld_yahoo"] = y
+            r["yld"] = round(off, 2)
+            r["yld_src"] = src
+            r["yld_info"] = (f"Yahoo 數據源計算為 {y:.2f}%，與發行商官網相差較大，改用官網數據" if y is not None
+                             else f"Yahoo 派息紀錄不完整（{r.get('yld_note') or ''}），改用發行商官網數據")
+            r["yld_note"] = None
+            n_fix += 1
+        else:
+            r["yld_src"] = f"Yahoo（已與{src}核對，相差 {abs(y - off):.2f} 個百分點）"
+    print(f"[ETF] dividend yield cross-checked with issuer data: {n_chk}, replaced by official: {n_fix}")
     ok = sum(1 for r in rows if r.get("ok"))
     print(f"[ETF] {ok}/{len(rows)} ETFs updated")
     return {"categories": uni["categories"], "months": MONTHS_60[1:], "etfs": rows, "refresh": uni.get("refresh")}
@@ -590,6 +692,109 @@ def fetch_hkma() -> Optional[Dict[str, Any]]:
         return None
 
 
+# ---------------------------------------------------------------------------
+# 第二數據源（免費官方）：OECD（CPI 按年）、Eurostat（歐元區失業率、長債收益率）、歐洲央行（歐元區 10 年期收益率）
+# 只在 FRED 沒有可用數據時補上，並標明來源及數據日期
+# ---------------------------------------------------------------------------
+OECD_AREA = {"CHN": "CHN", "JPN": "JPN", "GBR": "GBR", "IND": "IND", "CAN": "CAN", "AUS": "AUS", "KOR": "KOR", "BRA": "BRA",
+             "DEU": "DEU", "FRA": "FRA", "USA": "USA"}
+
+
+def _merge_pairs(pairs):
+    out: Dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out and isinstance(out[k], dict) and isinstance(v, dict):
+            out[k].update(v)
+        else:
+            out[k] = v
+    return out
+
+
+def fetch_oecd_cpi() -> Dict[str, Dict[str, Any]]:
+    out: Dict[str, Dict[str, Any]] = {}
+    start = (datetime.now(HKT) - timedelta(days=200)).strftime("%Y-%m")
+    url = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/"
+           f"{'+'.join(sorted(set(OECD_AREA.values())))}.M.N.CPI.PA._T.N.GY?startPeriod={start}&format=jsondata")
+    try:
+        raw = curl_fetch(url, user_agent=None, retries=2, timeout=60)
+        d = json.loads(raw, object_pairs_hook=_merge_pairs)
+        data = d.get("data", d)
+        st = data.get("structure") or (data.get("structures") or [{}])[0]
+        sdims = st["dimensions"]["series"]
+        area_vals = [v["id"] for v in next(x for x in sdims if x["id"] == "REF_AREA")["values"]]
+        area_pos = next(i for i, x in enumerate(sdims) if x["id"] == "REF_AREA")
+        tvals = [v["id"] for v in st["dimensions"]["observation"][0]["values"]]
+        for key, ser in data["dataSets"][0]["series"].items():
+            area = area_vals[int(key.split(":")[area_pos])]
+            best = None
+            for ti, ob in (ser.get("observations") or {}).items():
+                if ob and ob[0] is not None:
+                    per = tvals[int(ti)]
+                    if best is None or per > best[0]:
+                        best = (per, float(ob[0]))
+            if best:
+                out[area] = {"v": r2(best[1], 2), "date": best[0], "src": "OECD 消費物價（按年）"}
+    except Exception as e:  # noqa: BLE001
+        print(f"  [OECD] CPI failed: {e}", file=sys.stderr)
+    print(f"[OECD] CPI: {sorted(out)}")
+    return out
+
+
+def _jsonstat_latest(d: Dict[str, Any], geo_order: List[str]) -> Optional[Tuple[str, float, str]]:
+    ids, size = d["id"], d["size"]
+    cats = {k: d["dimension"][k]["category"]["index"] for k in ids}
+    vals = d.get("value") or {}
+    times = sorted(cats["time"], key=lambda t: cats["time"][t], reverse=True)
+    for g in geo_order:
+        if g not in cats.get("geo", {}):
+            continue
+        for t in times:
+            idx = 0
+            for k, n in zip(ids, size):
+                pos = cats[k][g] if k == "geo" else cats[k][t] if k == "time" else 0
+                idx = idx * n + pos
+            v = vals.get(str(idx))
+            if v is not None:
+                return t, float(v), g
+    return None
+
+
+def fetch_euro_extra() -> Dict[str, Dict[str, Any]]:
+    out: Dict[str, Dict[str, Any]] = {}
+    geos = ["EA21", "EA20", "EA"]
+    gq = "".join(f"&geo={g}" for g in geos)
+    try:
+        d = json.loads(curl_fetch("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/une_rt_m?"
+                                  f"s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT&lastTimePeriod=4{gq}", user_agent=None, retries=2, timeout=40))
+        r = _jsonstat_latest(d, geos)
+        if r:
+            out["unemp"] = {"v": r2(r[1], 2), "date": r[0], "src": f"Eurostat 失業率（{r[2]}，季節調整）"}
+    except Exception as e:  # noqa: BLE001
+        print(f"  [EUROSTAT] unemployment failed: {e}", file=sys.stderr)
+    try:
+        import csv as _csv
+        import io as _io
+        raw = curl_fetch("https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y?lastNObservations=1&format=csvdata",
+                         user_agent=None, retries=2, timeout=40)
+        rows = list(_csv.DictReader(_io.StringIO(raw)))
+        if rows and rows[-1].get("OBS_VALUE"):
+            out["y10"] = {"v": r2(float(rows[-1]["OBS_VALUE"]), 2), "date": rows[-1]["TIME_PERIOD"],
+                          "src": "歐洲央行 歐元區 AAA 政府債 10 年期即期收益率"}
+    except Exception as e:  # noqa: BLE001
+        print(f"  [ECB] 10y failed: {e}", file=sys.stderr)
+    if "y10" not in out:
+        try:
+            d = json.loads(curl_fetch("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/irt_lt_mcby_m?"
+                                      f"lastTimePeriod=3{gq}", user_agent=None, retries=2, timeout=40))
+            r = _jsonstat_latest(d, geos)
+            if r:
+                out["y10"] = {"v": r2(r[1], 2), "date": r[0], "src": f"Eurostat 長期政府債收益率（{r[2]}）"}
+        except Exception as e:  # noqa: BLE001
+            print(f"  [EUROSTAT] 10y failed: {e}", file=sys.stderr)
+    print(f"[EURO] extra: {out}")
+    return out
+
+
 def build_hf(codes: List[str]) -> Dict[str, Dict[str, Any]]:
     out: Dict[str, Dict[str, Any]] = {}
     bis = fetch_bis_policy()
@@ -615,6 +820,18 @@ def build_hf(codes: List[str]) -> Dict[str, Dict[str, Any]]:
             for k2, lab in (("hibor_1m", "1 個月 HIBOR"), ("hibor_on", "隔夜 HIBOR")):
                 if hkma.get(k2) is not None:
                     out[c][k2] = {"v": r2(float(hkma[k2]), 2), "date": hkma["date"], "src": f"香港金管局 {lab}"}
+    # 第二數據源補漏（FRED 沒有可用數據時）
+    oecd = fetch_oecd_cpi()
+    euro = fetch_euro_extra()
+    for c in out:
+        if not out[c].get("cpi") and OECD_AREA.get(c) in oecd:
+            b = oecd[OECD_AREA[c]]
+            if (today - datetime.strptime(b["date"][:7] + "-01", "%Y-%m-%d").date()).days <= 150:
+                out[c]["cpi"] = b
+        if c == "EURO":
+            for k in ("unemp", "y10"):
+                if not out[c].get(k) and euro.get(k):
+                    out[c][k] = euro[k]
     n_ok = sum(1 for c in out for k in out[c] if out[c][k])
     print(f"[HF] economy indicators: {n_ok}/{len(codes) * len(HF_SERIES)} available")
     return out

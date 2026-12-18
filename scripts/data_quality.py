@@ -36,6 +36,12 @@ TWINS = [
 items: List[Dict[str, Any]] = []
 
 
+try:
+    VERIFIED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "verified_events.json"), encoding="utf-8"))
+except Exception:  # noqa: BLE001
+    VERIFIED = {}
+
+
 def add(level: str, area: str, item: str, msg: str) -> None:
     items.append({"level": level, "area": area, "item": item, "msg": msg})
 
@@ -101,7 +107,8 @@ def check_macro(m: Dict[str, Any]) -> None:
     if age is None or age > 1:
         add("error", "美國宏觀", "整體", f"宏觀數據最後更新於 {md.get('updated_hkt') or '未知'}，並非今日")
     lm = m.get("latest_macro", {})
-    limits = [("cpi_date", "CPI", 75), ("pce_date", "PCE", 75), ("unrate_date", "失業率", 75), ("payems_date", "非農就業", 75),
+    # 月度數據以月初日期記錄：CPI／就業約於下月上旬至中旬公佈，PCE 約於下月底公佈，故 PCE 正常時距較長
+    limits = [("cpi_date", "CPI", 80), ("pce_date", "PCE", 95), ("unrate_date", "失業率", 80), ("payems_date", "非農就業", 80),
               ("gdp_date", "GDP", 200), ("fedfunds_date", "聯邦基金利率", 70), ("hy_oas_date", "高收益債利差", 40)]
     for key, label, lim in limits:
         d = lm.get(key)
@@ -141,7 +148,7 @@ def check_etf(g: Dict[str, Any], prev: Optional[Dict[str, Any]], prof: Optional[
     etfs = g.get("etf", {}).get("etfs", [])
     pmap = {e["t"]: e for e in (prev or {}).get("etf", {}).get("etfs", [])} if prev else {}
     byT = {e["t"]: e for e in etfs}
-    n_fail, stale = [], []
+    n_fail, stale, thin, infos, specials = [], [], [], [], []
     for e in etfs:
         t = e["t"]
         if not e.get("ok") or e.get("price") is None:
@@ -149,7 +156,14 @@ def check_etf(g: Dict[str, Any], prev: Optional[Dict[str, Any]], prof: Optional[
             continue
         b = biz_days_since(e.get("date") or e.get("last_date"))
         if b is not None and b > 4:
-            stale.append(f"{t}（{e.get('date') or e.get('last_date')}）")
+            if e.get("last_trade") and not e.get("stale") and e.get("last_trade") == e.get("date"):
+                thin.append(f"{t}（{e['last_trade']}）")
+            else:
+                stale.append(f"{t}（{e.get('date') or e.get('last_date')}）")
+        if e.get("yld_info"):
+            infos.append(f"{t}：{e['yld_info']}")
+        if e.get("special_divs"):
+            specials.append(f"{t}（" + "、".join(f"{d['date']} {d['amt']}" for d in e["special_divs"]) + f"，相當於 {e.get('yld_special') or 0:.1f}%）")
         lev = abs(e.get("lev") or 1)
         d1 = e.get("chg_1d")
         lim = 25 * max(1, lev) if e.get("cat") not in ("structured",) else 40 * max(1, lev)
@@ -164,6 +178,12 @@ def check_etf(g: Dict[str, Any], prev: Optional[Dict[str, Any]], prof: Optional[
         add("error", "ETF", f"{len(n_fail)} 隻", "未能取得今日價格：" + "、".join(n_fail[:30]) + ("…" if len(n_fail) > 30 else ""))
     if stale:
         add("warn", "ETF", f"{len(stale)} 隻", "價格超過 4 個工作日沒有更新（可能停牌或已除牌）：" + "、".join(stale[:20]) + ("…" if len(stale) > 20 else ""))
+    if thin:
+        add("info", "ETF", f"{len(thin)} 隻", "成交疏落：數據源報價時間顯示多日沒有成交，網頁顯示最近一次成交價及日期（非數據錯誤）：" + "、".join(thin[:20]))
+    if specials:
+        add("info", "ETF 派息", f"{len(specials)} 隻", "特別分派（金額超過以往任何一次派息 2.5 倍，通常為資本增值分派），不計入經常性派息率及現金流，另行顯示：" + "、".join(specials[:20]))
+    for x in infos[:40]:
+        add("info", "ETF 派息", x.split("：")[0], x.split("：", 1)[1])
 
     # 一致性：同一指數 ETF 單日回報
     for grp in TWINS:
@@ -206,7 +226,11 @@ def check_etf(g: Dict[str, Any], prev: Optional[Dict[str, Any]], prof: Optional[
             e = byT.get(t, {})
             lim = 2.2 if e.get("cat") == "structured" or e.get("sub") == "虛擬資產" else 1.6
             a = x.get("a") or []
+            ver = VERIFIED.get("jumps", {}).get(t)
             for i in range(1, len(a)):
+                if ver and x["d"][i] == ver.get("date"):
+                    add("info", "走勢圖", t, f"{x['d'][i]} 單週大幅變動已核實為真實市況：{ver.get('note')}（{ver.get('source')}）")
+                    continue
                 if a[i - 1] and a[i] and (a[i] / a[i - 1] > lim or a[i] / a[i - 1] < 1 / lim):
                     jumps.append(f"{t}（{x['d'][i]}）")
                     break
