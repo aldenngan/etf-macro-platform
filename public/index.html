@@ -795,6 +795,11 @@
           </table>
         </div>
         <div class="plan-folds">
+          <details class="fold" id="etf-theme-card">
+            <summary>12 個月主題行情 → 對應行業 ETF <span class="etf-sub">按未來 12 個月主題揀選行業 ETF，「加入 2%」直接加入上面的組合</span></summary>
+            <div class="etf-sub" style="margin:4px 0 10px;">按研究部對未來 12 個月的主題判斷，列出每個主題下可用的細分行業 ETF（港美股）。點擊代號查看詳情及 5 年走勢；「加入 2%」會加入上面的組合（切換為手動調整），可再調整比重。每組先列頭 3 隻；稅後派息按所選稅務居民身份計算。</div>
+            <div id="etf-theme-picks"></div>
+          </details>
           <details class="fold">
             <summary>歷史回測 <span class="etf-sub">3／5／10 年及 1975 年至今；所選 ETF vs 60/40</span></summary>
             <div class="table-scroll" style="margin:10px 0 14px;"><table class="mini-table hist-table" id="etf-hist-table"></table></div>
@@ -820,17 +825,6 @@
       </div>
 
       <div class="subpanel" data-sub="lib">
-      <!-- Theme -> sector ETF picks -->
-      <div class="card" style="margin-bottom:18px;" id="etf-theme-card">
-        <div class="card-title-row">
-          <div>
-            <h3 class="card-title">12 個月主題行情 → 對應行業 ETF</h3>
-            <div class="card-subtitle">按研究部對未來 12 個月的主題判斷，列出每個主題下可用的細分行業 ETF（港美股）。點擊代號查看詳情及 5 年走勢；「加入 2%」會加入「建立方案」的組合（切換為手動調整），可再調整比重。每組先列頭 3 隻。稅後派息按所選稅務居民身份計算。</div>
-          </div>
-        </div>
-        <div id="etf-theme-picks"></div>
-      </div>
-
       <!-- UST Ladder -->
       <div class="card" style="margin-bottom:18px;">
         <div class="card-title-row">

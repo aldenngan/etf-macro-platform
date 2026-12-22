@@ -1123,7 +1123,7 @@
         toManual();
         S.rows.push({ block: guessBlock(S.byT[t]), t, w: 0.02, key: `add|${t}` });
         renderPlan();
-        toast(`已把 ${tkr(t)} 以 2% 加入組合（可到「建立方案」調整比重）`);
+        toast(`已把 ${tkr(t)} 以 2% 加入組合，可在持倉表調整比重`);
       }
     });
     $('etf-theme-picks').addEventListener('toggle', ev => {

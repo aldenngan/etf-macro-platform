@@ -1274,3 +1274,5 @@ details.fold > summary .etf-sub { font-weight: 400; }
 @media (max-width: 1100px) { .plan-top { grid-template-columns: minmax(0, 1fr); } .plan-mix { max-width: 520px; } }
 @media (max-width: 700px) { .plan-top .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .subnav-btn { padding: 10px 12px; } }
 @media (max-width: 420px) { .plan-top .kpi-grid { grid-template-columns: minmax(0, 1fr); } }
+@media print { #etf-theme-card { display: none !important; } }
+#etf-theme-card .tp-group { margin-top: 10px; }
