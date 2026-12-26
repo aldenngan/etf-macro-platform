@@ -1,23 +1,11 @@
 {
-"generated_hkt": "2026-12-25 09:29 HKT",
+"generated_hkt": "2026-12-26 09:15 HKT",
 "summary": {
 "error": 0,
-"warn": 10,
+"warn": 8,
 "info": 37
 },
 "items": [
-{
-"level": "warn",
-"area": "ETF 派息",
-"item": "XDTE",
-"msg": "派息率由 28.98% 變為 25.32%（一日內變動超過 3 個百分點）"
-},
-{
-"level": "warn",
-"area": "ETF 派息",
-"item": "QDTE",
-"msg": "派息率由 44.30% 變為 37.11%（一日內變動超過 3 個百分點）"
-},
 {
 "level": "warn",
 "area": "ETF 派息",
