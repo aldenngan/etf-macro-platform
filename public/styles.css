@@ -1318,3 +1318,25 @@ button.tl::after { content: ''; position: absolute; inset: -8px; }
 #etf-sim-head { font-weight: 600; color: var(--ink-primary, #0F172A); }
 @media (max-width: 1000px) { .sim-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .sim-cards { grid-template-columns: 1fr; } }
+
+/* ---------- 宏觀周期模型 ---------- */
+.rg-quad { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 8px; }
+.rg-quad > div { border: 1px solid var(--border-hairline, #E2E8F0); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; color: var(--ink-secondary, #64748B); }
+.rg-quad > div strong { color: var(--ink-primary, #0F172A); }
+.rg-quad > div span { font-size: .74rem; }
+.rg-quad > div.on { background: #FBF4E6; border-color: var(--accent-gold, #A67C2E); box-shadow: inset 0 0 0 1px var(--accent-gold, #A67C2E); }
+.rg-qname { color: var(--accent-gold, #A67C2E); }
+.rg-up { color: #15803D; font-weight: 700; } .rg-dn { color: #B91C1C; font-weight: 700; } .rg-flat { color: #64748B; }
+.rg-sig { white-space: nowrap; font-size: .78rem; } .rg-r { color: #B91C1C; } .rg-g { color: #15803D; } .rg-n { color: #64748B; }
+.rg-trig { list-style: none; padding: 0; margin: 8px 0 4px; font-size: .84rem; } .rg-trig li { margin: 3px 0; }
+.rg-mkts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.rg-mkt { border: 1px solid var(--border-hairline, #E2E8F0); border-radius: 10px; padding: 10px 12px; }
+.rg-mkt-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.rg-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rg-gauge { display: flex; flex-direction: column; gap: 2px; }
+.rg-gauge strong { font-size: 1.35rem; font-family: var(--font-mono, monospace); } .rg-gauge small { font-size: .7rem; color: #94A3B8; }
+.rg-bar { display: block; height: 6px; background: #F1F5F9; border-radius: 3px; overflow: hidden; }
+.rg-bar i { display: block; height: 100%; } .rg-bar i.rg-r { background: #DC2626; } .rg-bar i.rg-g { background: #16A34A; }
+.rg-ind > summary { cursor: pointer; font-size: .8rem; color: var(--accent-blue, #1D4ED8); margin-top: 6px; }
+.rg-dir { white-space: nowrap; font-weight: 600; } .rg-d2, .rg-d1 { color: #15803D; } .rg-d-1, .rg-d-2 { color: #B91C1C; } .rg-d0 { color: #64748B; }
+@media (max-width: 700px) { .rg-top { grid-template-columns: 1fr !important; } .rg-mkts { grid-template-columns: 1fr; } }

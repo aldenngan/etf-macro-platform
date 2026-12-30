@@ -1314,7 +1314,7 @@
   // =========================================================================
   function renderAnalogPanel() {
     const ae = state.data.analog_engine;
-    document.getElementById('regime-title').textContent = `當前宏觀象限定位：${ae.regime_name}`;
+    document.getElementById('regime-title').textContent = `50 年類比引擎宏觀狀態：${ae.regime_name}`;
     document.getElementById('regime-ref-date').textContent = `宏觀基準月：${ae.reference_date}`;
     document.getElementById('regime-summary').textContent = ae.regime_summary;
 
