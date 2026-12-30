@@ -1299,3 +1299,13 @@ button.tl::after { content: ''; position: absolute; inset: -8px; }
 .trust-table th .etf-sub { font-weight: 400; max-width: 420px; }
 .tl-n { font-weight: 700; font-family: var(--font-mono, monospace); }
 .tl-n-g { color: #15803D; } .tl-n-s { color: #475569; } .tl-n-p { color: #B45309; } .tl-n-r { color: #B91C1C; }
+
+/* ---------- 組合穿透分析 ---------- */
+.lt-summary { display: flex; flex-wrap: wrap; gap: 10px; }
+.lt-stat { border: 1px solid var(--border-hairline, #E2E8F0); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; min-width: 150px; flex: 1; }
+.lt-stat strong { font-size: 1.05rem; }
+.lt-table th { font-weight: 500; }
+.lt-bar-cell { width: 40%; }
+.lt-bar { display: block; height: 8px; border-radius: 4px; background: var(--accent-gold, #A67C2E); opacity: .75; }
+.lt-src { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; }
+@media (max-width: 700px) { .lt-grid { grid-template-columns: 1fr !important; } .lt-bar-cell { width: 30%; } }

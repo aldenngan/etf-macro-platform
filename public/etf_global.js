@@ -534,6 +534,7 @@
   function renderThemePicks(rows, m, client) {
     const el = $('etf-theme-picks');
     if (!el) return;
+    if (!PURITY) { loadPurity().then(() => { if (PURITY && PURITY.status === 'approved') renderThemePicks(rows, m, client); }); }
     const openSet = S.themeOpen || (S.themeOpen = new Set([0]));
     const held = new Set(rows.filter((r, i) => m.W[i] > 0).map(r => r.t));
     const live = g => g.etfs.filter(x => S.byT[x] && S.byT[x].ok !== false).length;
@@ -546,20 +547,34 @@
     }).join('') + ((S.model.other_sectors || []).length ? `<details class="tp-details" data-i="99"${openSet.has(99) ? ' open' : ''}><summary><strong>其他行業／主題</strong> <span class="badge">中性</span> <span class="etf-sub">研究部未有明確 12 個月觀點，供客戶按個人看法自選，宜作小比重衛星倉位</span></summary>${S.model.other_sectors.map(g => pickGroup(g, held, client.residency)).join('')}</details>` : '');
   }
 
+  let PURITY = null;
+  function loadPurity() {
+    if (PURITY) return Promise.resolve(PURITY);
+    return fetch('data/theme_purity.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : {})).catch(() => ({})).then(j => (PURITY = j));
+  }
+  function purityCell(gname, t) {
+    if (!PURITY || PURITY.status !== 'approved') return null;
+    const x = ((PURITY.groups || {})[gname] || {})[t];
+    if (!x) return `<td class="num"><span class="na">沒有數據</span></td>`;
+    const b = TB(x.full ? 'g' : 's', { src: x.full ? '發行商完整持股 × 已批核核心股名單' : 'Yahoo 頭 10 大持股 × 已批核核心股名單', date: PURITY.as_of || '', check: x.full ? `持股覆蓋 ${isNum(x.cov) ? x.cov.toFixed(0) : '?'}%` : '只計頭 10 大持股，實際純度可能更高', note: x.hits && x.hits.length ? `命中：${x.hits.join('、')}` : '持股中沒有名單股票' });
+    return `<td class="num"><strong>${x.full ? '' : '≥'}${x.p.toFixed(0)}%</strong>${b}</td>`;
+  }
+
   function pickGroup(g, held, res) {
     const pf = (PROFILES && PROFILES.profiles) || {};
+    const showPur = PURITY && PURITY.status === 'approved';
     const list = g.etfs.map(t => S.byT[t]).filter(e => e && e.ok !== false);
     if (!list.length) return '';
     const showAll = (S.tpShowAll || (S.tpShowAll = new Set())).has(g.name);
     const SHOW = 3;
     return `<div class="tp-group${showAll ? ' show-all' : ''}" data-g="${esc(g.name)}"><div class="tp-title">${esc(g.name)}${g.note ? `<span class="etf-sub"> — ${esc(g.note)}</span>` : ''}</div>
-      <div class="table-scroll"><table class="mini-table tp-table"><thead><tr><th>ETF</th><th class="num">1年</th><th class="num">3年年化</th><th class="num">1年波幅</th><th class="num">1年最大回撤</th><th class="num">規模(US$)</th><th class="num">費用</th><th class="num">稅後派息</th><th class="num">日均成交(US$)</th><th></th></tr></thead><tbody>${list.map(e => {
+      <div class="table-scroll"><table class="mini-table tp-table"><thead><tr><th>ETF</th>${showPur ? '<th class="num" title="ETF 持股中屬此主題核心股名單的權重合計">主題純度</th>' : ''}<th class="num">1年</th><th class="num">3年年化</th><th class="num">1年波幅</th><th class="num">1年最大回撤</th><th class="num">規模(US$)</th><th class="num">費用</th><th class="num">稅後派息</th><th class="num">日均成交(US$)</th><th></th></tr></thead><tbody>${list.map(e => {
         const p = pf[e.t] || {};
         const er = (isNum(p.er_official) ? p.er_official : isNum(p.net_er) ? p.net_er : p.er);
         const lowLiq = (advUsd(e) || 0) < 1e6;
         const young = e.inception && (Date.now() - new Date(e.inception + '-01')) / (365.25 * 864e5) < 1;
         const more = list.indexOf(e) >= SHOW && !held.has(e.t);
-        return `<tr class="${lowLiq ? 'tp-low' : ''}${more ? ' tp-more' : ''}"><td><button type="button" class="btn-link tp-detail" data-t="${esc(e.t)}"><strong>${esc(tkr(e.t))}</strong></button> ${esc(e.zh)}${e.m === 'HK' ? ' <span class="badge badge-sm">港</span>' : ''}${young ? ' <span class="badge badge-sm badge-warn">新上市</span>' : ''}${lowLiq ? ' <span class="badge badge-sm badge-warn">流動性低</span>' : ''}</td>
+        return `<tr class="${lowLiq ? 'tp-low' : ''}${more ? ' tp-more' : ''}"><td><button type="button" class="btn-link tp-detail" data-t="${esc(e.t)}"><strong>${esc(tkr(e.t))}</strong></button> ${esc(e.zh)}${e.m === 'HK' ? ' <span class="badge badge-sm">港</span>' : ''}${young ? ' <span class="badge badge-sm badge-warn">新上市</span>' : ''}${lowLiq ? ' <span class="badge badge-sm badge-warn">流動性低</span>' : ''}</td>${showPur ? purityCell(g.name, e.t) : ''}
           <td class="num ${cls(e.r1y ?? e.r_si)}">${isNum(e.r1y) ? pct(e.r1y, 1, true) : isNum(e.r_si) ? `${pct(e.r_si, 1, true)}<div class="etf-sub">上市至今</div>` : '沒有數據'}</td><td class="num ${cls(e.r3y)}">${pct(e.r3y, 1, true)}</td><td class="num">${pct(e.vol1y, 0)}</td><td class="num neg">${pct(e.mdd1y, 0)}</td>
           <td class="num">${isNum(e.aum_usd) ? fmtUsdShort(e.aum_usd) : '沒有數據'}</td><td class="num">${isNum(er) ? er.toFixed(2) + '%' : '沒有數據'}</td>
           <td class="num">${isNum(e.yld) ? pct(atYld(e, res), 2) : '沒有數據'}</td><td class="num">${fmtAdv(e)}</td>
@@ -753,6 +768,7 @@
       return `<div class="theme-row"><div class="theme-row-head"><strong>${esc(t.name)}</strong><span class="badge badge-navy">${esc(t.stance)}</span><span class="theme-w">組合曝險 ${(tw * 100).toFixed(1)}%</span></div><div class="etf-sub">${esc(t.view)}</div></div>`;
     }).join('');
     renderThemePicks(rows, m, client);
+    renderLookthrough(rows, m);
 
     // 圖表
     const blkKeys = order.filter(k => byBlock[k]);
@@ -1436,6 +1452,147 @@
       <td class="num ${cls(e.from_hi)}">${pct(e.from_hi, 1)}</td>
     </tr>`).join('') || '<tr><td colspan="17">沒有符合條件的 ETF。</td></tr>';
     $('etf-body').querySelectorAll('tr[data-t]').forEach(tr => tr.addEventListener('click', () => showDetail(tr.dataset.t)));
+  }
+
+
+  // =========================================================================
+  // 組合穿透分析：ETF → 實際持有的股票、行業、上市地；ETF 之間重疊
+  // =========================================================================
+  const HOLD = {};
+  let HOLD_INDEX = null;
+  function loadHoldIndex() {
+    if (HOLD_INDEX) return Promise.resolve(HOLD_INDEX);
+    return fetch('data/holdings_index.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : { funds: {} })).catch(() => ({ funds: {} })).then(j => (HOLD_INDEX = j));
+  }
+  function loadHold(t) {
+    if (HOLD[t] !== undefined) return Promise.resolve(HOLD[t]);
+    return fetch(`data/holdings/${encodeURIComponent(t)}.json`, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null).then(j => (HOLD[t] = j));
+  }
+  const normKey = sym => {
+    let x = String(sym || '').trim().toUpperCase().split(' ')[0];
+    const m = x.match(/^(.*)\.([A-Z]{1,3})$/);
+    x = m && LT_SUFFIX.has(m[2]) ? m[1] : x.replace(/[.\-/]/g, '');
+    return /^\d+$/.test(x) ? (x.replace(/^0+/, '') || '0') : x;
+  };
+  const LT_SUFFIX = new Set(['HK', 'SS', 'SZ', 'TW', 'TWO', 'KS', 'KQ', 'T', 'L', 'PA', 'DE', 'F', 'AS', 'SW', 'TO', 'AX', 'NS', 'BO', 'SA', 'MC', 'MI', 'ST', 'CO', 'HE', 'OL', 'SI', 'JK', 'BK', 'KL', 'MX', 'JO']);
+  const SEC_ZH = { technology: '資訊科技', financial_services: '金融', healthcare: '醫療保健', consumer_cyclical: '非必需消費', communication_services: '通訊服務',
+    industrials: '工業', consumer_defensive: '必需消費', energy: '能源', utilities: '公用事業', realestate: '地產', basic_materials: '原材料' };
+  const ASSET_ZH = { stock: '股票', bond: '債券', cash: '現金', other: '商品及其他', preferred: '優先股', convertible: '可換股債' };
+  function assetMix(e, p) {
+    const a = p && p.alloc;
+    if (a && Object.keys(a).length) {
+      const tot = Object.values(a).reduce((x, y) => x + (y > 0 ? y : 0), 0) || 100;
+      return Object.fromEntries(Object.entries(a).filter(([, v]) => v > 0).map(([k, v]) => [k, v / tot]));
+    }
+    if (e.cat === 'ust_cash') return /現金|T-Bill|貨幣/.test(e.sub || '') ? { cash: 1 } : { bond: 1 };
+    if (e.cat === 'commodity') return { other: 1 };
+    return { stock: 1 };
+  }
+  let ltToken = 0;
+  function renderLookthrough(rows, m) {
+    const host = $('etf-lookthrough');
+    if (!host) return;
+    const tok = ++ltToken;
+    const live = rows.map((r, i) => ({ t: r.t, w: m.W[i] })).filter(x => x.w > 0);
+    host.innerHTML = '<p class="etf-sub">載入持股數據中…</p>';
+    Promise.all([loadProfiles(), loadHoldIndex(), ...live.map(x => loadHold(x.t))]).then(() => {
+      // 基金中的基金（如 AOR 持有其他 ETF）：展開一層
+      const inner = new Set();
+      live.forEach(x => (HOLD[x.t] && HOLD[x.t].h || []).forEach(h => { if (S.byT[h[0]] && h[0] !== x.t) inner.add(h[0]); }));
+      return Promise.all([...inner].map(loadHold));
+    }).then(() => {
+      if (tok !== ltToken) return;
+      const pf = (PROFILES && PROFILES.profiles) || {};
+      const asset = {}, sector = {}, ctry = {}, stocks = {};
+      let eqTot = 0, eqCov = 0, ctryCov = 0;
+      const fundInfo = [];
+      const addStock = (h, wPort, via) => {
+        const k = h[5] || normKey(h[0]);
+        if (!k) return;
+        const o = stocks[k] || (stocks[k] = { n: h[1], s: h[0], w: 0, via: {} });
+        o.w += wPort; o.via[via] = (o.via[via] || 0) + wPort;
+        if (h[3]) { ctry[h[3]] = (ctry[h[3]] || 0) + wPort; ctryCov += wPort; }
+      };
+      live.forEach(x => {
+        const e = S.byT[x.t] || {}, p = pf[x.t] || {};
+        const mix = assetMix(e, p);
+        Object.entries(mix).forEach(([k, v]) => { asset[k] = (asset[k] || 0) + x.w * v; });
+        const eqW = x.w * ((mix.stock || 0) + (mix.preferred || 0));
+        eqTot += eqW;
+        if (eqW > 0 && p.sectors && p.sectors.length) {
+          const st = p.sectors.reduce((a, s2) => a + s2.w, 0) || 100;
+          p.sectors.forEach(s2 => { const zh = SEC_ZH[s2.k] || s2.k; sector[zh] = (sector[zh] || 0) + eqW * s2.w / st; });
+        } else if (eqW > 0) {
+          sector['沒有數據'] = (sector['沒有數據'] || 0) + eqW;
+        }
+        const H = HOLD[x.t];
+        if (H && eqW > 0) {
+          let cov = 0;
+          H.h.forEach(h => {
+            const sub = HOLD[h[0]];
+            if (S.byT[h[0]] && sub && sub.h && h[0] !== x.t) {
+              sub.h.forEach(hh => { addStock(hh, x.w * h[2] / 100 * hh[2] / 100, x.t); cov += h[2] / 100 * hh[2]; });
+            } else {
+              addStock(h, x.w * h[2] / 100, x.t); cov += h[2];
+            }
+          });
+          eqCov += Math.min(eqW, x.w * cov / 100);
+        }
+        fundInfo.push({ t: x.t, w: x.w, H, eqW });
+      });
+      const pctS = v => `${(v * 100).toFixed(v * 100 >= 10 ? 1 : 2)}%`;
+      const top = Object.values(stocks).sort((a, b) => b.w - a.w).slice(0, 15);
+      const big = top.filter(o => o.w >= 0.05);
+      const covShare = eqTot > 0 ? eqCov / eqTot : 0;
+      // 重疊：兩隻股票 ETF 共同持有部分（按各自權重取較小者加總）
+      const eqFunds = fundInfo.filter(f => f.H && f.eqW > 0);
+      const pairs = [];
+      for (let a = 0; a < eqFunds.length; a++) for (let b = a + 1; b < eqFunds.length; b++) {
+        const A = {}, Bm = {};
+        eqFunds[a].H.h.forEach(h => { A[h[5]] = (A[h[5]] || 0) + h[2]; });
+        eqFunds[b].H.h.forEach(h => { Bm[h[5]] = (Bm[h[5]] || 0) + h[2]; });
+        let ov = 0; const common = [];
+        Object.keys(A).forEach(k => { if (Bm[k]) { const v = Math.min(A[k], Bm[k]); ov += v; common.push([k, v]); } });
+        if (ov >= 5) pairs.push({ a: eqFunds[a], b: eqFunds[b], ov, common: common.sort((x, y) => y[1] - x[1]).slice(0, 4).map(c => (stocks[c[0]] || {}).s || c[0]), partial: !(eqFunds[a].H.full && eqFunds[b].H.full) });
+      }
+      pairs.sort((x, y) => y.ov - x.ov);
+      const srcBadge = f => {
+        if (!f.H) return TB('r', { src: '沒有持股數據', check: '此 ETF 未能穿透' });
+        return f.H.full ? TB('g', { src: f.H.src, date: f.H.asof || '', check: `完整持股 ${f.H.n} 項，覆蓋 ${f.H.cov.toFixed(0)}% 資產` })
+          : TB('s', { src: f.H.src, check: `只有頭 ${f.H.n} 大持股，覆蓋約 ${f.H.cov.toFixed(0)}% 資產`, note: '其餘持股未能穿透' });
+      };
+      const bar = (obj, tot) => Object.entries(obj).filter(([, v]) => v > 0.0005).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><th>${esc(k)}</th><td class="num">${pctS(v)}</td><td class="lt-bar-cell"><span class="lt-bar" style="width:${Math.min(100, v / (tot || 1) * 100).toFixed(1)}%"></span></td></tr>`).join('');
+      const ctryKnown = Object.values(ctry).reduce((a, v) => a + v, 0);
+      host.innerHTML = `
+        <div class="lt-summary">
+          <div class="lt-stat"><span class="etf-sub">股票部分</span><strong>${pctS(eqTot)}</strong></div>
+          <div class="lt-stat"><span class="etf-sub">可穿透至個股</span><strong>${(covShare * 100).toFixed(0)}%</strong><span class="etf-sub">（股票部分）</span></div>
+          <div class="lt-stat"><span class="etf-sub">最大單一股票</span><strong>${top[0] ? `${esc(top[0].n)} ${pctS(top[0].w)}` : '沒有數據'}</strong></div>
+        </div>
+        ${big.length ? `<div class="chk-warn" style="margin:8px 0">⚠ 單一股票佔組合超過 5%：${big.map(o => `${esc(o.n)} ${pctS(o.w)}`).join('、')}（經多隻 ETF 重複持有）</div>` : ''}
+        ${covShare < 0.6 && eqTot > 0 ? `<p class="etf-sub">部分 ETF 只有頭 10 大持股數據，以下個股及上市地只反映可穿透部分；行業分佈按基金整體行業比重計算，覆蓋全部股票部分。</p>` : ''}
+        <div class="grid-2 lt-grid">
+          <div>
+            <h4 class="sub-h">組合實際持有的頭 15 隻股票</h4>
+            <div class="table-scroll"><table class="mini-table lt-table"><thead><tr><th>股票</th><th class="num">佔組合</th><th>經由</th></tr></thead><tbody>
+              ${top.map(o => `<tr><th>${esc(o.n)}<span class="etf-sub"> ${esc(o.s)}</span></th><td class="num"><strong>${pctS(o.w)}</strong></td><td class="etf-sub">${Object.entries(o.via).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${esc(tkr(t))} ${pctS(v)}`).join('、')}</td></tr>`).join('') || '<tr><td colspan="3" class="na">沒有數據</td></tr>'}
+            </tbody></table></div>
+          </div>
+          <div>
+            <h4 class="sub-h">資產類別</h4>
+            <table class="mini-table lt-table"><tbody>${bar(Object.fromEntries(Object.entries(asset).map(([k, v]) => [ASSET_ZH[k] || k, v])), 1)}</tbody></table>
+            <h4 class="sub-h" style="margin-top:12px">股票部分行業分佈</h4>
+            <table class="mini-table lt-table"><tbody>${bar(sector, eqTot)}</tbody></table>
+            <h4 class="sub-h" style="margin-top:12px">股票上市／註冊地 <span class="etf-sub">（已識別 ${eqTot > 0 ? (ctryKnown / eqTot * 100).toFixed(0) : 0}% 股票部分）</span></h4>
+            <table class="mini-table lt-table"><tbody>${bar(ctry, ctryKnown) || '<tr><td class="na">沒有數據</td></tr>'}</tbody></table>
+          </div>
+        </div>
+        <h4 class="sub-h" style="margin-top:14px">ETF 之間的持股重疊</h4>
+        ${pairs.length ? `<table class="mini-table lt-table"><thead><tr><th>ETF 組合</th><th class="num">重疊</th><th>主要共同持股</th></tr></thead><tbody>${pairs.slice(0, 8).map(p2 => `<tr><th>${esc(tkr(p2.a.t))} × ${esc(tkr(p2.b.t))}</th><td class="num"><strong>${p2.ov.toFixed(0)}%</strong>${p2.partial ? '<span class="etf-sub">（只計頭 10 大）</span>' : ''}</td><td class="etf-sub">${p2.common.map(esc).join('、')}</td></tr>`).join('')}</tbody></table>
+          <p class="etf-sub">重疊＝兩隻 ETF 共同持有的股票，按各自權重取較小者加總。重疊愈高，分散效果愈低。</p>` : '<p class="etf-sub">組合內股票 ETF 之間沒有明顯重疊（低於 5%），或持股數據不足。</p>'}
+        <h4 class="sub-h" style="margin-top:14px">持股數據來源</h4>
+        <div class="lt-src">${fundInfo.map(f => `<span>${esc(tkr(f.t))}${srcBadge(f)}<span class="etf-sub"> ${f.H ? (f.H.full ? `完整 ${f.H.n} 項${f.H.asof ? `（${esc(f.H.asof)}）` : ''}` : `頭 ${f.H.n} 大 · ${f.H.cov.toFixed(0)}%`) : '沒有數據'}</span></span>`).join('')}</div>`;
+    });
   }
 
   // =========================================================================

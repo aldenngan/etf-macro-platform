@@ -65,11 +65,12 @@ def norm_key(sym: str) -> str:
     return base
 
 
-def curl(url: str, timeout: int = 60, binary: bool = False, retries: int = 2) -> Any:
+def curl(url: str, timeout: int = 60, binary: bool = False, retries: int = 2, headers: Optional[List[str]] = None) -> Any:
     last = None
     for i in range(retries + 1):
         try:
-            r = subprocess.run(["curl", "-sSL", "--compressed", "-A", UA, "--max-time", str(timeout), "-w", "\n%{http_code}", url],
+            hdr = sum((["-H", h] for h in (headers or [])), [])
+            r = subprocess.run(["curl", "-sSL", "--compressed", "-A", UA, *hdr, "--max-time", str(timeout), "-w", "\n%{http_code}", url],
                                capture_output=True, timeout=timeout + 15)
             body, _, code = r.stdout.rpartition(b"\n")
             if code.strip() == b"200" and body:
@@ -160,7 +161,8 @@ def fetch_spdr(t: str) -> Dict[str, Any]:
 
 
 def fetch_invesco(t: str) -> Dict[str, Any]:
-    raw = curl(f"https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/{t}/holdings/fund?idType=ticker&interval=monthly&productType=ETF")
+    raw = curl(f"https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/{t}/holdings/fund?idType=ticker&interval=monthly&productType=ETF",
+               headers=["Accept: application/json, text/plain, */*", "Origin: https://www.invesco.com", "Referer: https://www.invesco.com/"])
     raw = raw[raw.index("{"): raw.rindex("}") + 1]
     j = json.loads(raw)
     rows = []
@@ -193,7 +195,11 @@ def main() -> int:
             return False
         return (today - datetime.strptime(f["fetched"], "%Y-%m-%d").date()).days < MAX_AGE_DAYS
 
-    need = [u["t"] for u in uni if force or not fresh(u["t"])]
+    fam0 = {u["t"]: (prof.get(u["t"], {}).get("family") or "") for u in uni}
+    issuer = lambda u: (not u["t"].endswith(".HK") and u.get("cat") not in ("ust_cash", "commodity")  # noqa: E731
+                        and any(k in fam0[u["t"]] for k in ("iShares", "State Street", "SPDR", "Invesco")))
+    # 發行商有完整持股、但現存只有 Yahoo 頭 10 大的基金：每日重試（只限該批）
+    need = [u["t"] for u in uni if force or not fresh(u["t"]) or (issuer(u) and not (idx.get("funds", {}).get(u["t"]) or {}).get("full"))]
     print(f"[HOLD] funds needing refresh: {len(need)}")
     if not need:
         return 0
@@ -209,7 +215,7 @@ def main() -> int:
     n_ok = {"iShares": 0, "SPDR": 0, "Invesco": 0}
     for u in uni:
         t = u["t"]
-        if t.endswith(".HK") or t not in need:
+        if t.endswith(".HK") or t not in need or u.get("cat") in ("ust_cash", "commodity"):
             continue
         try:
             if t in ish:

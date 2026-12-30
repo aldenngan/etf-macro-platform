@@ -101,6 +101,10 @@ jobs:
           python3 -m pip install --quiet openpyxl || true
           python3 scripts/update_holdings.py
 
+      - name: Theme purity (approved core-stock lists x ETF holdings)
+        continue-on-error: true
+        run: python3 scripts/theme_purity.py
+
       - name: Daily data anomaly report
         continue-on-error: true
         env:
@@ -136,7 +140,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data/market_macro_data.json public/data/etf_global_data.json public/data/etf_profiles.json public/data/data_quality.json scripts/etf_universe.json
           git add -A public/data/px 2>/dev/null || true
-          git add -A public/data/holdings public/data/holdings_index.json 2>/dev/null || true
+          git add -A public/data/holdings public/data/holdings_index.json public/data/theme_purity.json 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore(data): daily automated FRED/Yahoo/FOMC/ETF/IMF update ($(date -u +'%Y-%m-%d %H:%M UTC')) [skip ci]"
             for i in 1 2 3; do
