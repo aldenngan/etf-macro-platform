@@ -1058,10 +1058,11 @@
       { label: '高收益債 OAS / BAA企業債', val: fmtPct(m.hy_oas), sub: `BAA ${fmtPct(m.baa)} · BAA-10Y ${fmtPct(m.credit_spread)}`, cls: m.hy_oas > 5 ? 'neg' : '' },
     ];
 
+    const fredB = k => (window.TL ? window.TL.badge('g', { src: /10年期/.test(k.label) && m.gs10_live_tnx != null ? '聯儲 FRED（10 年期以 CBOE ^TNX 最新報價）' : '聯儲 FRED', date: (state.data && state.data.metadata && state.data.metadata.updated_hkt) || '', check: '官方一手來源' }) : '');
     document.getElementById('macro-kpi-grid').innerHTML = kpis.map(k => `
       <div class="kpi-card">
         <div class="kpi-label">${k.label}</div>
-        <div class="kpi-value ${k.cls}">${k.val}</div>
+        <div class="kpi-value ${k.cls}">${k.val}${fredB(k)}</div>
         <div class="kpi-sub">${k.sub}</div>
       </div>
     `).join('');
@@ -1553,10 +1554,11 @@
       },
     ];
 
+    const proxyB = window.TL ? window.TL.badge('p', { src: '9 大資產類別 1975 年起月度數據（指數及 FRED 收益率推算）', note: '資產類別代理，並非 ETF 實際表現；覆蓋詳見「數據來源與覆蓋」' }) : '';
     document.getElementById('backtest-kpi-grid').innerHTML = kpis.map(k => `
       <div class="kpi-card ${k.emphasis ? 'emphasis' : ''}">
         <div class="kpi-label">${k.label}</div>
-        <div class="kpi-value ${k.cls || ''}">${k.val}</div>
+        <div class="kpi-value ${k.cls || ''}">${k.val}${proxyB}</div>
         <div class="kpi-sub">${k.sub}</div>
       </div>
     `).join('');

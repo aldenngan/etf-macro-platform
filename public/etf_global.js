@@ -482,10 +482,20 @@
     const filledW = rows.reduce((a, r, i) => a + W[i] * ser[i].filled, 0) / n;
     const filled5 = rows.reduce((a, r, i) => a + W[i] * ser[i].s.slice(n - 60).filter((_, j) => !isNum(S.byT[r.t].mr[n - 60 + j])).length, 0) / 60;
     const satW = rows.reduce((a, r, i) => a + (SAT_BLOCKS.has(r.block) ? W[i] : 0), 0);
-    return { W, er, yld, yldGross, vol, sharpe: (er - rf) / vol, rf, scenLoss, binding, loss, port, h10, h5, h3, filledW, filled5, long: longProxyStats(rows), satW };
+    // 實際 ETF 數據期間：所有持倉都有實際月度回報的最早月份（之後連續有數據）
+    let realStart = 0;
+    rows.forEach((r, i) => {
+      if (!(W[i] > 0)) return;
+      const mr = (S.byT[r.t] || {}).mr || [];
+      let k = n;
+      while (k > 0 && isNum(mr[k - 1])) k--;
+      realStart = Math.max(realStart, k);
+    });
+    const hReal = n - realStart >= 12 ? histStats(port.slice(realStart), months.slice(realStart), cashR.slice(realStart)) : null;
+    return { W, er, yld, yldGross, vol, sharpe: (er - rf) / vol, rf, scenLoss, binding, loss, port, h10, h5, h3, filledW, filled5, long: longProxyStats(rows), satW, realStart, hReal };
   }
 
-  function backtestSeries(port) {
+  function backtestSeries(port, realStart) {
     const months = S.d.etf.months;
     const spy = S.byT.SPY, agg = S.byT.AGG;
     const lab = ['起點'], pc = [100], bc = [100];
@@ -496,7 +506,10 @@
       bv *= 1 + b / 100;
       lab.push(months[i]); pc.push(+pv.toFixed(2)); bc.push(+bv.toFixed(2));
     });
-    return { lab, pc, bc };
+    const rs = realStart || 0;
+    const real = pc.map((v, k) => (k >= rs ? v : null));
+    const proxy = rs > 0 ? pc.map((v, k) => (k <= rs ? v : null)) : null;
+    return { lab, pc, bc, real, proxy };
   }
 
   function moneyC(v, ccy) {
@@ -648,10 +661,10 @@
       ${advice.map(a => `<div class="rec-advice">${a}</div>`).join('')}`;
 
     $('etf-plan-kpis').innerHTML = [
-      kpi('預期 12 個月回報', pct(m.er, 1), `預期波幅 ${pct(m.vol, 1)} · 無風險利率 ${pct(m.rf, 1)}`),
-      kpi('預期夏普比率', m.sharpe.toFixed(2), `(預期回報 − 現金) ÷ 波幅`),
-      kpi('最差壓力情景損失', `<span class="neg">-${m.loss.toFixed(1)}%</span>`, `約 ${M(cap * m.loss / 100)}`),
-      kpi('稅後派息率', pct(m.yld, 2), `稅前 ${pct(m.yldGross, 2)} · 稅後年派息 ${M(annualInc)} · 稅務損耗每年約 ${M(cap * (m.yldGross - m.yld) / 100)}${(() => { const nd = rows.filter((r, i) => m.W[i] > 0 && !isNum((S.byT[r.t] || {}).yld) && (S.byT[r.t] || {}).freq !== '不派息'); return nd.length ? `<div class="chk-warn">⚠ ${nd.map(r => esc(tkr(r.t))).join('、')} 沒有可核實的派息數據，未計入派息及現金流</div>` : ''; })()}`),
+      kpi('預期 12 個月回報', pct(m.er, 1) + tModel('各資產類別 12 個月預期回報按權重加權；預期波幅以過去 10 年月度回報計算（較新 ETF 以同類代理回填）'), `預期波幅 ${pct(m.vol, 1)} · 無風險利率 ${pct(m.rf, 1)}`),
+      kpi('預期夏普比率', m.sharpe.toFixed(2) + tModel('由預期回報及預期波幅推算'), `(預期回報 − 現金) ÷ 波幅`),
+      kpi('最差壓力情景損失', `<span class="neg">-${m.loss.toFixed(1)}%</span>` + tModel('按研究部壓力情景假設的各資產衝擊幅度計算', '研究部壓力情景假設'), `約 ${M(cap * m.loss / 100)}`),
+      kpi('稅後派息率', pct(m.yld, 2) + (() => { const ws = rows.map((r, i) => [m.W[i], S.byT[r.t] || {}]).filter(([w]) => w > 0); const gW = ws.reduce((a, [w, e]) => a + (/核對|官網/.test(e.yld_src || '') ? w : 0), 0); const tot = ws.reduce((a, [w]) => a + w, 0) || 1; return TB(gW / tot >= 0.8 ? 'g' : 's', { src: '各 ETF 過去 12 個月派息（Yahoo；iShares 產品與官網核對）× 稅率', check: `${(gW / tot * 100).toFixed(0)}% 權重的派息率已與發行商官網核對` }); })(), `稅前 ${pct(m.yldGross, 2)} · 稅後年派息 ${M(annualInc)} · 稅務損耗每年約 ${M(cap * (m.yldGross - m.yld) / 100)}${(() => { const nd = rows.filter((r, i) => m.W[i] > 0 && !isNum((S.byT[r.t] || {}).yld) && (S.byT[r.t] || {}).freq !== '不派息'); return nd.length ? `<div class="chk-warn">⚠ ${nd.map(r => esc(tkr(r.t))).join('、')} 沒有可核實的派息數據，未計入派息及現金流</div>` : ''; })()}`),
       kpi('加權總開支比率', isNum(fee) ? `${fee.toFixed(2)}%` : '沒有數據', isNum(fee) ? `每年約 ${M(cap * fee / 100)}${erCov < 0.98 ? `（覆蓋 ${(erCov * 100).toFixed(0)}%）` : ''}` : '載入基金資料後顯示'),
       kpi('美股上市 / 備兌佔比', `${pct(usW * 100, 0)} / ${pct(ccW * 100, 0)}`, `衛星倉位 ${(m.satW * 100).toFixed(1)}%（建議上限 ${(res.satTotal * 100).toFixed(0)}%）`),
     ].join('');
@@ -660,11 +673,28 @@
     const hRow = (lbl, s, note) => s ? `<tr><th>${lbl}</th><td class="num ${cls(s.cagr)}">${pct(s.cagr, 2, true)}</td><td class="num">${pct(s.vol, 2)}</td>
       <td class="num neg">${pct(s.mdd, 1)}</td><td class="num">${s.mddFrom || ''} → ${s.mddTo || ''}</td><td class="num"><strong>${isNum(s.sharpe) ? s.sharpe.toFixed(2) : '沒有數據'}</strong></td>
       <td class="num">${isNum(s.sortino) ? s.sortino.toFixed(2) : '沒有數據'}</td><td class="num">${isNum(s.calmar) ? s.calmar.toFixed(2) : '沒有數據'}</td><td class="num neg">${pct(s.worstM, 1)}</td><td class="etf-sub">${note}</td></tr>` : '';
+    const nM = S.d.etf.months.length;
+    const isReal = len => nM - len >= m.realStart;
+    const realFrom = S.d.etf.months[m.realStart];
+    const realBadge = TB('s', { src: '各 ETF 經調整月度總回報（Yahoo Finance）', check: '全部為實際 ETF 價格，未用代理' });
+    const proxyBadge = note => TB('p', { src: '同類代理 ETF／資產類別指數', note });
+    const grpRow = (t, sub) => `<tr class="hist-grp"><th colspan="10">${t}<span class="etf-sub">${sub}</span></th></tr>`;
+    const realRows = [
+      m.hReal ? hRow(`實際數據全期（${realFrom} 起，${m.hReal.years.toFixed(1)} 年）${realBadge}`, m.hReal, '全部持倉均有實際價格') : '',
+      isReal(36) ? hRow(`過去 3 年${realBadge}`, m.h3, '') : '',
+      isReal(60) ? hRow(`過去 5 年${realBadge}`, m.h5, '') : '',
+      isReal(120) ? hRow(`過去 10 年${realBadge}`, m.h10, '') : '',
+    ].join('');
+    const proxyRows = [
+      !isReal(36) ? hRow(`過去 3 年${proxyBadge('部分持倉上市未滿 3 年')}`, m.h3, '部分期間以同類代理 ETF 回填') : '',
+      !isReal(60) ? hRow(`過去 5 年${proxyBadge('部分持倉上市未滿 5 年')}`, m.h5, `${(m.filled5 * 100).toFixed(0)}% 數據以同類代理 ETF 回填`) : '',
+      !isReal(120) ? hRow(`過去 10 年${proxyBadge('部分持倉上市未滿 10 年')}`, m.h10, `${(m.filledW * 100).toFixed(0)}% 數據以同類代理 ETF 回填`) : '',
+      hRow(`${m.long ? m.long.from.slice(0, 4) : '1975'} 年至今（資產類別代理）${proxyBadge('以 9 大資產類別指數近似組合')}`, m.long, '以 9 大資產類別 50 年數據近似，詳見分頁 05'),
+    ].join('');
     $('etf-hist-table').innerHTML = `<thead><tr><th>期間（每月再平衡）</th><th class="num">年化回報</th><th class="num">年化波幅</th><th class="num">最大回撤</th><th class="num">回撤區間</th><th class="num">夏普比率</th><th class="num">Sortino</th><th class="num">Calmar</th><th class="num">最差單月</th><th>備註</th></tr></thead><tbody>
-      ${hRow('過去 3 年', m.h3, '')}
-      ${hRow('過去 5 年', m.h5, m.filled5 > 0.005 ? `${(m.filled5 * 100).toFixed(0)}% 數據以同類代理 ETF 回填` : '全部為實際 ETF 數據')}
-      ${hRow('過去 10 年', m.h10, m.filledW > 0.005 ? `${(m.filledW * 100).toFixed(0)}% 數據以同類代理 ETF 回填` : '全部為實際 ETF 數據')}
-      ${hRow(`${m.long ? m.long.from.slice(0, 4) : '1975'} 年至今（資產類別代理）`, m.long, '以 9 大資產類別 50 年數據近似，詳見分頁 05')}
+      ${realRows ? grpRow('實際 ETF 數據', '　只計全部持倉都有實際價格的期間') + realRows : grpRow('實際 ETF 數據', '　部分持倉上市未滿 12 個月，未有足夠實際數據')}
+      ${grpRow('代理延伸（只供參考）', '　ETF 上市前的期間以同類代理 ETF 或資產類別指數回填，並非實際表現')}
+      ${proxyRows}
     </tbody>`;
 
     // 主表
@@ -731,11 +761,12 @@
       data: { labels: blkKeys.map(k => B[k].zh), datasets: [{ data: blkKeys.map(k => +(byBlock[k].reduce((a, r) => a + r.Wn, 0) * 100).toFixed(1)), backgroundColor: blkKeys.map((k, i) => shade(GROUP_COLORS[B[k].group], i)), borderWidth: 1, borderColor: '#fff' }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: '55%', plugins: { legend: { position: 'right', labels: { font: baseFont, boxWidth: 10 } }, tooltip: { callbacks: { label: c => `${c.label}: ${c.parsed}%` } } } },
     });
-    const bt = backtestSeries(m.port);
+    const bt = backtestSeries(m.port, m.realStart);
     makeChart('etf-plan-bt-chart', {
       type: 'line',
       data: { labels: bt.lab, datasets: [
-        { label: 'ETF 組合', data: bt.pc, borderColor: '#9A7432', backgroundColor: 'rgba(154,116,50,0.08)', fill: true, pointRadius: 0, borderWidth: 2, tension: 0.15 },
+        { label: m.realStart > 0 ? `ETF 組合（實際數據，${S.d.etf.months[m.realStart]} 起）` : 'ETF 組合（實際數據）', data: bt.real, borderColor: '#9A7432', backgroundColor: 'rgba(154,116,50,0.08)', fill: true, pointRadius: 0, borderWidth: 2, tension: 0.15, spanGaps: false },
+        ...(bt.proxy ? [{ label: 'ETF 組合（代理延伸，只供參考）', data: bt.proxy, borderColor: '#D97706', pointRadius: 0, borderWidth: 1.5, borderDash: [3, 3], tension: 0.15, spanGaps: false }] : []),
         { label: '60/40（SPY/AGG）', data: bt.bc, borderColor: '#64748B', pointRadius: 0, borderWidth: 1.5, borderDash: [5, 4], tension: 0.15 },
       ] },
       options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { font: baseFont, boxWidth: 12 } } }, scales: { x: { ticks: { font: baseFont, maxTicksLimit: 7 } }, y: { ticks: { font: baseFont } } } },
@@ -743,6 +774,7 @@
 
     // 備註
     const notes = ['<strong>方法與披露：</strong>'];
+    notes.push(`歷史回測：實際 ETF 數據期間為 ${S.d.etf.months[m.realStart]} 至 ${S.d.etf.months[S.d.etf.months.length - 1]}（全部持倉均有實際價格）；${m.realStart > 0 ? `${S.d.etf.months[0]} 至 ${S.d.etf.months[Math.max(0, m.realStart - 1)]} 部分持倉尚未上市，以同類代理 ETF 回填（圖中橙色虛線），` : ''}1975 年起一行以 9 大資產類別指數近似，均只供參考，並非組合實際表現。`);
     notes.push(`最大夏普比率組合：以研究部未來 12 個月預期回報（${esc(S.model.as_of)}，結合各經濟體展望及主題觀點）及過去 10 年月度回報協方差（較新 ETF 以同類代理回填），在風險評級上限、可承受回撤（三個壓力情景）、衛星倉位上限及 6 個月現金流緩衝的約束下，最大化 (預期回報 − 現金收益) ÷ 預期波幅。`);
     notes.push(`歷史指標為每月再平衡的模擬結果；夏普比率以同期 T-Bill（BIL）回報作無風險利率。${esc(S.model.note)}`);
     if (usW > 0) notes.push(`美股上市 ETF 佔 ${pct(usW * 100, 0)}：非美國人士持有美國資產超過 US$60,000 或須繳美國遺產稅，股息預扣稅一般為 30%；如有顧慮可選「港股優先」。`);
@@ -1207,6 +1239,43 @@
     return `<div class="kpi-card"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub || ''}</div></div>`;
   }
 
+  // ---- 數據可信度（見 trust.js）----
+  const TB = (lv, info) => (window.TL ? window.TL.badge(lv, info) : '');
+  const etfDate = () => (S.d && S.d.etf && S.d.etf.updated_hkt) || '';
+  function tPrice(e) {
+    if (!e || !isNum(e.price)) return '';
+    if (e.stale) return TB('r', { src: 'Yahoo Finance', date: e.date, check: '今日未能更新，沿用上次數據' });
+    const thin = e.last_trade && e.last_trade === e.date && (Date.now() - new Date(e.date)) / 864e5 > 6;
+    return TB('s', { src: 'Yahoo Finance', date: e.date, check: thin ? `成交疏落，最近成交 ${e.last_trade}` : '每月以 TradingView 抽樣核對主要 ETF', note: '價格未經第二來源逐日核對' });
+  }
+  function tYld(e) {
+    if (!e) return '';
+    if (e.yld_note) return TB('r', { src: 'Yahoo Finance 派息紀錄', date: e.date, check: e.yld_note });
+    if (!isNum(e.yld)) return '';
+    const src = e.yld_src || 'Yahoo Finance 派息紀錄（過去 12 個月）';
+    if (/核對|官網/.test(src)) return TB('g', { src, date: e.date, check: /已與/.test(src) ? '與發行商官網 12 個月往績派息率一致' : '採用發行商官網數據', note: e.yld_info || '' });
+    return TB('s', { src, date: e.date, check: '未有第二來源', note: e.yld_info || '' });
+  }
+  function tAum(p) {
+    if (!p || !isNum(p.aum_usd)) return '';
+    if (p.aum_src) return TB('g', { src: p.aum_src, date: p.aum_asof || '', check: '發行商官方數據' });
+    return TB('s', { src: 'Yahoo Finance', check: p.fund_ccy ? `基金貨幣 ${p.fund_ccy} 已按資產淨值與匯率核實` : '未有第二來源', note: p.aum_note || '' });
+  }
+  function tEr(p, er) {
+    if (!p || !isNum(er)) return '';
+    if (isNum(p.er_official)) return TB('g', { src: p.er_src || '發行商官網', check: '發行商官方數據' });
+    return TB('s', { src: 'Yahoo Finance', check: '未有第二來源', note: '以產品資料概要（KFS）為準' });
+  }
+  function tRet(a, b) {
+    if (!isNum(a)) return '';
+    if (!isNum(b)) return TB('s', { src: '按 Yahoo 經調整價格計算', check: '數據源未提供第二組回報作核對' });
+    const d = Math.abs(a - b);
+    if (d <= 1) return TB('g', { src: '按經調整價格計算，並與數據源公佈回報比較', check: `兩者相差 ${d.toFixed(2)} 個百分點` });
+    if (d > 3) return TB('r', { src: '按經調整價格計算，並與數據源公佈回報比較', check: `兩者相差 ${d.toFixed(2)} 個百分點（可能因計算截止日不同）` });
+    return TB('s', { src: '按經調整價格計算，並與數據源公佈回報比較', check: `兩者相差 ${d.toFixed(2)} 個百分點` });
+  }
+  const tModel = (what, src) => TB('p', { src: src || `研究部 12 個月預期回報假設（${(S.model && S.model.as_of) || ''}）`, note: what });
+
   // =========================================================================
   // 美國國債年期地圖
   // =========================================================================
@@ -1219,7 +1288,7 @@
     $('ust-body').innerHTML = list.map(e => `<tr data-t="${esc(e.t)}" class="clickable">
       <td class="isin-code">${esc(tkr(e.t))}</td><td>${esc(e.zh)}${etfFlags(e)}</td><td>${e.m === 'HK' ? '港股' : '美股'}</td><td>${esc(e.sub)}</td>
       <td class="num">${isNum(e.mat) ? `${e.mat}年12月到期` : isNum(e.dur) ? `${e.dur.toFixed(1)} 年` : '沒有數據'}</td>
-      <td class="num"><strong>${pct(e.yld, 2)}</strong></td><td class="num ${cls(e.ytd)}">${pct(e.ytd, 1, true)}</td>
+      <td class="num"><strong>${pct(e.yld, 2)}</strong>${tYld(e)}</td><td class="num ${cls(e.ytd)}">${pct(e.ytd, 1, true)}</td>
       <td class="num ${cls(e.r1y)}">${pct(e.r1y, 1, true)}</td><td class="num neg">${pct(e.mdd1y, 1)}</td><td class="num">${fmtAdv(e)}</td></tr>`).join('');
     const pts = mkt => list.filter(e => e.m === mkt && isNum(e._d) && isNum(e.yld) && e.yld > 0 && !/TIPS/.test(e.sub) && e.t !== 'TLTW')
       .map(e => ({ x: +e._d.toFixed(2), y: e.yld, t: tkr(e.t) }));
@@ -1353,14 +1422,14 @@
       <td>${e.m === 'HK' ? '港股' : '美股'}</td>
       <td><span class="dot-swatch" style="background:${CAT_COLORS[e.cat]}"></span>${esc(cats[e.cat] || e.cat)}</td>
       <td>${esc(e.sub)}</td>
-      <td class="num">${isNum(e.price) ? e.price.toLocaleString('en-US', { maximumFractionDigits: e.price < 10 ? 3 : 2 }) : '沒有數據'} <span class="etf-ccy">${esc(e.ccy || '')}</span></td>
+      <td class="num">${isNum(e.price) ? e.price.toLocaleString('en-US', { maximumFractionDigits: e.price < 10 ? 3 : 2 }) : '沒有數據'} <span class="etf-ccy">${esc(e.ccy || '')}</span>${tPrice(e)}</td>
       <td class="num ${cls(e.chg_1d)}">${pct(e.chg_1d, 2, true)}</td>
       <td class="num ${cls(e.ytd)}">${pct(e.ytd, 1, true)}</td>
       <td class="num ${cls(e.r1y)}"><strong>${pct(e.r1y, 1, true)}</strong></td>
       <td class="num ${cls(e.r3y)}">${pct(e.r3y, 1, true)}</td>
       <td class="num">${pct(e.vol1y, 1)}</td>
       <td class="num neg">${pct(e.mdd1y, 1)}</td>
-      <td class="num"><strong>${pct(e.yld, 2)}</strong></td>
+      <td class="num"><strong>${pct(e.yld, 2)}</strong>${tYld(e)}</td>
       <td>${esc(e.freq || '沒有數據')}</td>
       <td class="num">${fmtAdv(e)}</td>
       <td class="num">${isNum(e.aum_usd) ? fmtUsdShort(e.aum_usd) : '<span class="etf-sub">--</span>'}</td>
@@ -1573,11 +1642,11 @@
     const er = (isNum(p.er_official) ? p.er_official : isNum(p.net_er) ? p.net_er : p.er);
 
     const kpis = [
-      kpi('資產規模 (AUM)', isNum(p.aum_usd) ? fmtAum(p.aum, p.fund_ccy, p.aum_usd) : '沒有數據', isNum(p.aum_usd) ? `${esc(p.aum_note || p.family || '')}<div class="etf-sub" style="font-size:.66rem">${p.aum_src ? `數據源：${esc(p.aum_src)}${p.aum_asof ? `（截至 ${esc(p.aum_asof)}）` : ''}` : '數據源：Yahoo Finance，或較發行商最新月報滯後'}</div>` : esc(p.aum_note || '數據源未提供，請參閱發行商月報')),
-      kpi('總開支比率', isNum(er) ? `${er.toFixed(2)}%` : '沒有數據', !isNum(er) ? '數據源未提供，請參閱產品資料概要 (KFS)' : `${p.er_src && isNum(p.er_official) ? `數據源：${esc(p.er_src)}` : '數據源：Yahoo Finance'}${isNum(p.turnover) ? ` · 組合周轉率 ${p.turnover.toFixed(0)}%` : ''}`),
+      kpi('資產規模 (AUM)', isNum(p.aum_usd) ? fmtAum(p.aum, p.fund_ccy, p.aum_usd) + tAum(p) : '沒有數據', isNum(p.aum_usd) ? `${esc(p.aum_note || p.family || '')}<div class="etf-sub" style="font-size:.66rem">${p.aum_src ? `數據源：${esc(p.aum_src)}${p.aum_asof ? `（截至 ${esc(p.aum_asof)}）` : ''}` : '數據源：Yahoo Finance，或較發行商最新月報滯後'}</div>` : esc(p.aum_note || '數據源未提供，請參閱發行商月報')),
+      kpi('總開支比率', isNum(er) ? `${er.toFixed(2)}%${tEr(p, er)}` : '沒有數據', !isNum(er) ? '數據源未提供，請參閱產品資料概要 (KFS)' : `${p.er_src && isNum(p.er_official) ? `數據源：${esc(p.er_src)}` : '數據源：Yahoo Finance'}${isNum(p.turnover) ? ` · 組合周轉率 ${p.turnover.toFixed(0)}%` : ''}`),
       kpi('成立日期', incep || '沒有數據', isNum(yrs) ? `已成立 ${yrs.toFixed(1)} 年` : ''),
       kpi(longLabel, `<span class="${cls(longVal)}">${pct(longVal, 2, true)}</span>`, under10 ? `成立未滿 10 年 · 成立於 ${incep || '沒有數據'}` : `成立至今年化 ${pct(p.ann_si, 2, true)}`),
-      kpi('TTM 派息率', pct(e.yld, 2), `${esc(e.freq || '')}${isNum(e.yld_special) ? ` · 另有特別分派 ${e.yld_special.toFixed(1)}%` : ''}${e.yld_src ? `<div class="etf-sub" style="font-size:.66rem">數據源：${esc(e.yld_src)}</div>` : ''}`),
+      kpi('TTM 派息率', pct(e.yld, 2) + tYld(e), `${esc(e.freq || '')}${isNum(e.yld_special) ? ` · 另有特別分派 ${e.yld_special.toFixed(1)}%` : ''}${e.yld_src ? `<div class="etf-sub" style="font-size:.66rem">數據源：${esc(e.yld_src)}</div>` : ''}`),
       kpi('建議產品風險評級', suggestedPrr(e), '參考用，以分銷商／私銀評級為準'),
     ].join('');
 
@@ -1591,7 +1660,7 @@
       ['10 年年化', p.ann_10y, off.tenYear],
       [`成立至今年化${histNote}`, p.ann_si, null],
       ['成立至今累計', p.cum_si, null],
-    ].map(([k, a, b]) => `<tr><th>${k}</th><td class="num ${cls(a)}">${pct(a, 2, true)}</td><td class="num ${cls(b)}">${pct(b, 2, true)}</td></tr>`).join('');
+    ].map(([k, a, b]) => `<tr><th>${k}</th><td class="num ${cls(a)}">${pct(a, 2, true)}${tRet(a, b)}</td><td class="num ${cls(b)}">${pct(b, 2, true)}</td></tr>`).join('');
 
     // 風險
     const ro = (p.risk_official || []).filter(x => x.sd || x.sharpe || x.alpha || x.beta).map(x => `<tr><th>${esc(x.p)}</th><td class="num">${isNum(x.sd) ? x.sd.toFixed(2) + '%' : '沒有數據'}</td><td class="num">${x.sharpe ?? '沒有數據'}</td><td class="num">${x.alpha ?? '沒有數據'}</td><td class="num">${x.beta ?? '沒有數據'}</td></tr>`).join('');
@@ -1638,7 +1707,7 @@
             ${infoRow('交易貨幣', esc(ccy || '沒有數據'))}
             ${infoRow('基金類別（數據源）', esc(p.category || '沒有數據'))}
             ${infoRow('本平台分類', `${esc(S.d.etf.categories[e.cat] || '')}／${esc(e.sub)}${['multi_asset', 'structured'].includes(e.cat) ? '' : ` → ${esc(sleeveZh(e.sleeve))}`}`)}
-            ${infoRow('現價', `${isNum(e.price) ? e.price : '沒有數據'} ${esc(e.ccy || '')}`)}
+            ${infoRow('現價', `${isNum(e.price) ? e.price : '沒有數據'} ${esc(e.ccy || '')}${tPrice(e)}`)}
             ${infoRow('每單位資產淨值', isNum(p.nav) && p.fund_ccy ? `${p.nav} ${esc(p.fund_ccy)} <span class="etf-sub">（數據源 NAV，日期可能較收市價滯後${p.fund_ccy !== e.ccy ? '；以基金基礎貨幣計' : ''}）</span>` : '沒有數據')}
             ${infoRow('20 日平均成交額', fmtAdv(e))}
             ${infoRow('52 週區間', `${e.lo52 ?? '沒有數據'} – ${e.hi52 ?? '沒有數據'}（距高位 ${pct(e.from_hi, 1)}）`)}
@@ -1906,6 +1975,12 @@
   function hfCell(e, k, inline) {
     const h = (e.hf || {})[k];
     if (!h || !isNum(h.v)) return '<span class="na">沒有數據</span>';
+    const b = window.TL ? window.TL.bySource(h.src || '', { date: h.date, check: window.TL.OFFICIAL.test(h.src || '') ? '官方一手來源' : '未有第二來源' }) : '';
+    const raw = hfCellRaw(e, k, inline, h);
+    const i = raw.indexOf('<');
+    return i < 0 ? raw + b : raw.slice(0, i) + b + raw.slice(i);
+  }
+  function hfCellRaw(e, k, inline, h) {
     const d = esc(k === 'policy' ? h.date : h.date.slice(0, 7));
     if (k === 'policy' && isNum(h.v_lo)) return inline ? `${h.v_lo.toFixed(2)}%–${h.v.toFixed(2)}%<span class="etf-sub">（${d}）</span>` : `${h.v_lo.toFixed(2)}–${h.v.toFixed(2)}%<div class="etf-sub" title="${esc(h.src)}">${d}</div>`;
     return inline ? `${h.v.toFixed(2)}%<span class="etf-sub">（${d}）</span>` : `${h.v.toFixed(2)}%<div class="etf-sub" title="${esc(h.src)}">${d}</div>`;
@@ -1915,7 +1990,8 @@
     if (h && isNum(h.v)) return hfCell(e, 'policy', inline);
     // FRED 沒有該經濟體每日／每月政策利率：使用研究部記錄（須註明日期且不超過 35 日）
     const age = pol.asof ? (Date.now() - new Date(pol.asof)) / 864e5 : Infinity;
-    if (pol.rate && /\d/.test(pol.rate) && age <= 35) return inline ? `${esc(pol.rate)}<span class="etf-sub">（研究部記錄 ${esc(pol.asof)}）</span>` : `${esc(pol.rate)}<div class="etf-sub">研究部 ${esc(pol.asof)}</div>`;
+    const pb = TB('s', { src: '研究部每月記錄（網上公開資料）', date: pol.asof, check: '未有官方數據源每日核對' });
+    if (pol.rate && /\d/.test(pol.rate) && age <= 35) return inline ? `${esc(pol.rate)}${pb}<span class="etf-sub">（研究部記錄 ${esc(pol.asof)}）</span>` : `${esc(pol.rate)}${pb}<div class="etf-sub">研究部 ${esc(pol.asof)}</div>`;
     return '<span class="na">沒有數據</span>';
   }
 
@@ -1930,7 +2006,18 @@
 
     const mk = G.markets || {};
     const q = s => mk[s] || {};
-    const mkDate = s => `<div class="etf-sub" style="font-size:.66rem">數據日期 ${esc(q(s).date || '沒有數據')}${q(s).stale ? '（今日未能更新，沿用上次數據）' : ''}</div>`;
+    const usaY10 = ((G.economies || []).find(x => x.code === 'USA') || {}).hf || {};
+    const mkBadge = s => {
+      const x = q(s);
+      if (!isNum(x.last)) return '';
+      if (x.stale) return TB('r', { src: 'Yahoo Finance', date: x.date, check: '今日未能更新，沿用上次數據' });
+      if (s === '^TNX' && usaY10.y10 && isNum(usaY10.y10.v)) {
+        const d = Math.abs(x.last - usaY10.y10.v);
+        return TB(d <= 0.06 ? 'g' : 's', { src: 'Yahoo Finance（CBOE ^TNX）', date: x.date, check: `聯儲 FRED DGS10 ${usaY10.y10.v.toFixed(2)}%（${usaY10.y10.date}），相差 ${(d * 100).toFixed(1)}bp` });
+      }
+      return TB('s', { src: 'Yahoo Finance', date: x.date, check: '未有第二來源' });
+    };
+    const mkDate = s => `<div class="etf-sub" style="font-size:.66rem">${mkBadge(s)} 數據日期 ${esc(q(s).date || '沒有數據')}${q(s).stale ? '（今日未能更新，沿用上次數據）' : ''}</div>`;
     $('global-kpis').innerHTML = [
       kpi(`全球 GDP 增長 ${years[1]} → ${years[2]}`, `${pct(imfVal('WEOWORLD', 'gdp', 1), 1)} → ${pct(imfVal('WEOWORLD', 'gdp', 2), 1)}`, `已發展 ${pct(imfVal('ADVEC', 'gdp', 2), 1)} · 新興 ${pct(imfVal('OEMDC', 'gdp', 2), 1)}（${years[2]}）`),
       kpi(`全球通脹 ${years[1]} → ${years[2]}`, `${pct(imfVal('WEOWORLD', 'cpi', 1), 1)} → ${pct(imfVal('WEOWORLD', 'cpi', 2), 1)}`, 'IMF WEO'),

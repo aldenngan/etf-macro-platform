@@ -1276,3 +1276,26 @@ details.fold > summary .etf-sub { font-weight: 400; }
 @media (max-width: 420px) { .plan-top .kpi-grid { grid-template-columns: minmax(0, 1fr); } }
 @media print { #etf-theme-card { display: none !important; } }
 #etf-theme-card .tp-group { margin-top: 10px; }
+
+/* ---------- 數據可信度標示 ---------- */
+.tl { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; margin: 0 0 1px 5px; vertical-align: middle; cursor: help; flex: none; position: relative; }
+button.tl::after { content: ''; position: absolute; inset: -8px; }
+.tl-g { background: #16A34A; }
+.tl-s { background: #94A3B8; }
+.tl-p { background: #F59E0B; }
+.tl-r { background: #DC2626; box-shadow: 0 0 0 2px rgba(220, 38, 38, .2); }
+.tl-pop { position: absolute; z-index: 3000; background: #0F172A; color: #E2E8F0; border-radius: 10px; padding: 12px 14px; font-size: 0.8rem; line-height: 1.5; box-shadow: 0 10px 30px rgba(15, 23, 42, .3); }
+.tl-pop .tl-head { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #fff; font-size: 0.86rem; }
+.tl-pop .tl-head .tl { margin: 0; cursor: default; }
+.tl-pop .tl-desc { color: #94A3B8; margin: 2px 0 8px; font-size: 0.74rem; }
+.tl-pop .tl-row { display: grid; grid-template-columns: 58px 1fr; gap: 6px; margin-top: 3px; }
+.tl-pop .tl-row span { color: #94A3B8; }
+.tl-pop .tl-row b { font-weight: 500; color: #F1F5F9; word-break: break-word; }
+.tl-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.74rem; color: var(--ink-secondary, #475569); align-items: center; }
+.tl-legend .tl { cursor: default; margin-left: 0; margin-right: 4px; }
+.hist-table tr.hist-grp th { background: #F8F5EE; font-weight: 700; font-size: 0.8rem; padding-top: 9px; }
+.hist-table tr.hist-grp th .etf-sub { font-weight: 400; }
+@media print { .tl { width: 7px; height: 7px; } .tl-pop { display: none !important; } }
+.trust-table th .etf-sub { font-weight: 400; max-width: 420px; }
+.tl-n { font-weight: 700; font-family: var(--font-mono, monospace); }
+.tl-n-g { color: #15803D; } .tl-n-s { color: #475569; } .tl-n-p { color: #B45309; } .tl-n-r { color: #B91C1C; }

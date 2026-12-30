@@ -13,6 +13,7 @@
 level: error（數據可能錯誤，網頁已標示或隱藏）／ warn（需留意）／ info（僅供參考）
 """
 import json
+import re
 import os
 import subprocess
 import sys
@@ -272,6 +273,72 @@ def check_global(g: Dict[str, Any], outlook: Optional[Dict[str, Any]]) -> None:
             add("warn", "研究觀點", "12 個月觀點", f"12 個月預期回報、主題及經濟體分析最後更新於 {meta.get('as_of') or '未知'}，已超過 35 日")
 
 
+OFFICIAL_RE = re.compile(r"FRED|聯儲|BIS|國際結算|金管局|HKMA|OECD|Eurostat|歐洲央行|ECB|IMF|BLS|BEA|統計|官網|iShares|SPDR|發行商", re.I)
+
+
+def build_trust(g: Optional[Dict[str, Any]], prof: Optional[Dict[str, Any]], outlook: Optional[Dict[str, Any]], m: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """數據可信度總覽：綠＝已核實（官方一手或兩個來源一致）、灰＝單一來源、橙＝代理／推算、紅＝來源不一致。"""
+    rows: List[Dict[str, Any]] = []
+
+    def row(cat: str, note: str, **k: int) -> None:
+        r = {"cat": cat, "g": 0, "s": 0, "p": 0, "r": 0, "na": 0, "note": note}
+        r.update(k)
+        rows.append(r)
+
+    etfs = ((g or {}).get("etf") or {}).get("etfs") or []
+    P = (prof or {}).get("profiles") or {}
+    ok = [e for e in etfs if e.get("ok") is not False]
+    row("ETF 價格及回報", "Yahoo Finance 經調整價格；每月以 TradingView 抽樣核對主要 ETF",
+        s=sum(1 for e in ok if e.get("price") is not None and not e.get("stale")),
+        r=sum(1 for e in ok if e.get("stale")), na=len(etfs) - sum(1 for e in ok if e.get("price") is not None))
+    yg = ys = yr = yna = 0
+    for e in ok:
+        if e.get("yld_note"):
+            yr += 1
+        elif e.get("yld") is None:
+            yna += 1
+        elif re.search("核對|官網", e.get("yld_src") or ""):
+            yg += 1
+        else:
+            ys += 1
+    row("ETF 派息率", "綠：與 iShares 官網 12 個月往績派息率核對；灰：只有 Yahoo 派息紀錄；紅：紀錄異常，網頁顯示沒有數據", g=yg, s=ys, r=yr, na=yna)
+    ag = asg = ana = eg = es = ena = 0
+    for e in ok:
+        p = P.get(e["t"]) or {}
+        if p.get("aum_usd") is None:
+            ana += 1
+        elif p.get("aum_src"):
+            ag += 1
+        else:
+            asg += 1
+        if p.get("er_official") is not None:
+            eg += 1
+        elif p.get("net_er") is not None or p.get("er") is not None:
+            es += 1
+        else:
+            ena += 1
+    row("ETF 資產規模", "綠：發行商官網（iShares、SPDR）；灰：Yahoo（已按資產淨值及匯率核實基金貨幣）", g=ag, s=asg, na=ana)
+    row("ETF 總開支比率", "綠：發行商官網；灰：Yahoo", g=eg, s=es, na=ena)
+    hg = hs = hna = 0
+    for ec in ((g or {}).get("global") or {}).get("economies") or []:
+        for k in ("policy", "y10", "cpi", "unemp"):
+            h = (ec.get("hf") or {}).get(k)
+            if not h or h.get("v") is None:
+                hna += 1
+            elif OFFICIAL_RE.search(h.get("src") or ""):
+                hg += 1
+            else:
+                hs += 1
+    row("各經濟體政策利率、10 年期國債、CPI、失業率", "綠：央行、統計機構或國際組織官方數據（FRED、BIS、金管局、OECD、Eurostat、歐洲央行）", g=hg, s=hs, na=hna)
+    mk = ((g or {}).get("global") or {}).get("markets") or {}
+    row("市場報價（美元指數、黃金、原油、美債等）", "Yahoo Finance；美國 10 年期國債另與 FRED DGS10 核對",
+        s=sum(1 for v in mk.values() if v.get("last") is not None and not v.get("stale")), r=sum(1 for v in mk.values() if v.get("stale")))
+    blocks = ((outlook or {}).get("etf_model") or {}).get("blocks") or []
+    row("12 個月預期回報及主題觀點", "研究部假設（每月經 Alden 批核後發佈），屬推算", p=len(blocks))
+    row("組合回測", "實際 ETF 數據期間為灰（單一來源）；ETF 上市前以代理回填、1975 年起以資產類別指數近似為橙", s=1, p=2)
+    return rows
+
+
 def main() -> int:
     check_steps()
     m = load("market_macro_data.json")
@@ -286,7 +353,8 @@ def main() -> int:
     order = {"error": 0, "warn": 1, "info": 2}
     items.sort(key=lambda x: (order[x["level"]], x["area"]))
     summary = {lv: sum(1 for i in items if i["level"] == lv) for lv in order}
-    out = {"generated_hkt": NOW.strftime("%Y-%m-%d %H:%M HKT"), "summary": summary, "items": items}
+    out = {"generated_hkt": NOW.strftime("%Y-%m-%d %H:%M HKT"), "summary": summary, "items": items,
+           "trust": build_trust(g, prof, outlook, m)}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=0)
     print(f"[QUALITY] errors={summary['error']} warnings={summary['warn']} info={summary['info']}")

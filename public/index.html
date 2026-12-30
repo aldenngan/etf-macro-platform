@@ -777,6 +777,7 @@
           </div>
         </div>
         <div class="rec-summary" id="etf-rec-summary"></div>
+        <div class="tl-legend" style="margin-top:12px">數據可信度：<span><i class="tl tl-g"></i>已核實</span><span><i class="tl tl-s"></i>單一來源</span><span><i class="tl tl-p"></i>代理／推算</span><span><i class="tl tl-r"></i>來源不一致</span><span class="etf-sub">撳數字旁的圓點查看來源及數據日期</span></div>
         <div class="plan-top">
           <div class="kpi-grid" id="etf-plan-kpis"></div>
           <div class="plan-mix">
@@ -801,7 +802,7 @@
             <div id="etf-theme-picks"></div>
           </details>
           <details class="fold">
-            <summary>歷史回測 <span class="etf-sub">3／5／10 年及 1975 年至今；所選 ETF vs 60/40</span></summary>
+            <summary>歷史回測 <span class="etf-sub">預設只計實際 ETF 數據；代理延伸另列，只供參考</span></summary>
             <div class="table-scroll" style="margin:10px 0 14px;"><table class="mini-table hist-table" id="etf-hist-table"></table></div>
             <div class="chart-box" style="height:240px;"><canvas id="etf-plan-bt-chart"></canvas></div>
           </details>
@@ -978,6 +979,7 @@
     </div>
   </footer>
 
+  <script src="trust.js"></script>
   <script src="app.js"></script>
   <script src="etf_global.js"></script>
   <script src="backtest_plus.js"></script>
