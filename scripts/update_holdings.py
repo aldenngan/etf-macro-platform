@@ -196,7 +196,8 @@ def main() -> int:
         return (today - datetime.strptime(f["fetched"], "%Y-%m-%d").date()).days < MAX_AGE_DAYS
 
     fam0 = {u["t"]: (prof.get(u["t"], {}).get("family") or "") for u in uni}
-    issuer = lambda u: (not u["t"].endswith(".HK") and u.get("cat") not in ("ust_cash", "commodity")  # noqa: E731
+    bondish = lambda t: ((prof.get(t, {}).get("alloc") or {}).get("bond") or 0) >= 50  # noqa: E731
+    issuer = lambda u: (not u["t"].endswith(".HK") and u.get("cat") not in ("ust_cash", "commodity") and not bondish(u["t"])  # noqa: E731
                         and any(k in fam0[u["t"]] for k in ("iShares", "State Street", "SPDR", "Invesco")))
     # 發行商有完整持股、但現存只有 Yahoo 頭 10 大的基金：每日重試（只限該批）
     need = [u["t"] for u in uni if force or not fresh(u["t"]) or (issuer(u) and not (idx.get("funds", {}).get(u["t"]) or {}).get("full"))]
@@ -215,7 +216,7 @@ def main() -> int:
     n_ok = {"iShares": 0, "SPDR": 0, "Invesco": 0}
     for u in uni:
         t = u["t"]
-        if t.endswith(".HK") or t not in need or u.get("cat") in ("ust_cash", "commodity"):
+        if t.endswith(".HK") or t not in need or u.get("cat") in ("ust_cash", "commodity") or bondish(t):
             continue
         try:
             if t in ish:
