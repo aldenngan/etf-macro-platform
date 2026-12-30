@@ -307,9 +307,12 @@ def fetch_yahoo_ticker(ticker: str) -> Dict[str, Any]:
     monthly_close: Dict[str, float] = {}
     # 以交易所本地時間判斷月份（例如恒指月度數據時間戳為香港時間午夜 = UTC 前一日 16:00，直接用 UTC 會錯配月份）
     gmtoff = int(meta.get("gmtoffset") or 0)
+    now_utc = datetime.now(timezone.utc).timestamp()
     for idx, ts in enumerate(timestamps):
         dt = datetime.fromtimestamp(ts + gmtoff, timezone.utc)
-        if dt.day > 20:  # 月度 K 線應在月初；落在上月月尾代表時區偏移，歸入下一個月
+        # 最後一點若為近 10 日的即時報價（例如 12 月 30 日），屬當月未完結數據，不可撥入下一個月
+        live = idx == len(timestamps) - 1 and now_utc - ts < 10 * 86400
+        if dt.day > 20 and not live:  # 月度 K 線應在月初；落在上月月尾代表時區偏移，歸入下一個月
             dt = dt + timedelta(days=12)
         ym = dt.strftime("%Y-%m")
         c = closes[idx] if idx < len(closes) else None
@@ -1272,7 +1275,8 @@ def main() -> int:
     print(f"[FOMC] Latest SEP: {fomc_sep['release_date']} | Dot plot points: {len(fomc_sep['dot_plot'].get('points', []))}")
 
     # 4. Construct unified 1975-01 -> latest month timeline
-    latest_market_ym = max(yahoo_data["^GSPC"]["monthly_adj"].keys())
+    # 時間軸最遲只到本月（香港時間），避免未來月份
+    latest_market_ym = min(max(yahoo_data["^GSPC"]["monthly_adj"].keys()), datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m"))
     months = generate_months("1975-01", latest_market_ym)
     print(f"[TIMELINE] {months[0]} -> {months[-1]} ({len(months)} months, {len(months)/12:.1f} years)")
 

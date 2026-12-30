@@ -769,6 +769,7 @@
     }).join('');
     renderThemePicks(rows, m, client);
     renderLookthrough(rows, m);
+    renderGoalSim(rows, m, client);
 
     // 圖表
     const blkKeys = order.filter(k => byBlock[k]);
@@ -1454,6 +1455,99 @@
     $('etf-body').querySelectorAll('tr[data-t]').forEach(tr => tr.addEventListener('click', () => showDetail(tr.dataset.t)));
   }
 
+
+
+  // =========================================================================
+  // 達標機會率：1975 年起每月資產類別回報，連續 12 個月區塊重複抽樣，10,000 次
+  // =========================================================================
+  function mulberry32(a) {
+    return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function hkInflation() {
+    const imf = (S.d && S.d.global && S.d.global.imf) || {};
+    const cpi = ((imf.data || {}).HKG || {}).cpi || {};
+    const yrs = Object.keys(cpi).filter(y => isNum(cpi[y])).sort();
+    const nextY = String(new Date().getFullYear() + 1);
+    const y = cpi[nextY] != null ? nextY : yrs[yrs.length - 1];
+    return y ? { v: cpi[y], year: y, src: `IMF《世界經濟展望》香港 ${y} 年 CPI 預測（${imf.fetched || ''}）` } : null;
+  }
+  function goalSim(rows, m, client) {
+    const st = window.EAM_STATE;
+    if (!st || !st.data || !st.data.history) return null;
+    const h = st.data.history;
+    const aw = assetWeights(rows);
+    const r = h.months.map((_, i) => Object.entries(aw).reduce((a, [k, w]) => a + w * ((h.returns[k] || [])[i] || 0), 0));
+    const N = r.length;
+    if (N < 36) return null;
+    const mean = r.reduce((a, x) => a + x, 0) / N;
+    const target = Math.pow(1 + m.er / 100, 1 / 12) - 1;
+    const shift = target - mean;
+    const H = Math.max(1, Math.round(client.horizon || 1));
+    const infl = hkInflation();
+    const g = infl ? infl.v / 100 : 0;
+    const cap = client.capital || 1e6, cf = client.cf || 0;
+    const seedStr = [cap, cf, client.target, client.maxDd, H, ...rows.map((x, i) => `${x.t}:${(m.W[i] || 0).toFixed(4)}`)].join('|');
+    let seed = 0; for (let i = 0; i < seedStr.length; i++) seed = (Math.imul(31, seed) + seedStr.charCodeAt(i)) | 0;
+    const rnd = mulberry32(seed);
+    const P = 10000, maxB = N - 12;
+    let hitRet = 0, hitDd = 0, hitCf = 0, hitAll = 0;
+    const ann = new Float64Array(P), mdds = new Float64Array(P);
+    const yv = Array.from({ length: H }, () => new Float64Array(P));
+    for (let p = 0; p < P; p++) {
+      let V = cap, idx = 1, peak = 1, mdd = 0, dep = false;
+      for (let y = 0; y < H; y++) {
+        const b = Math.floor(rnd() * (maxB + 1));
+        const wd = cf * Math.pow(1 + g, y);
+        for (let k = 0; k < 12; k++) {
+          const ret = r[b + k] + shift;
+          idx *= 1 + ret;
+          if (idx > peak) peak = idx;
+          const dd = 1 - idx / peak;
+          if (dd > mdd) mdd = dd;
+          if (!dep) { V = V * (1 + ret) - wd; if (V <= 0) { V = 0; dep = true; } }
+        }
+        yv[y][p] = V;
+      }
+      const a = Math.pow(idx, 1 / H) - 1;
+      ann[p] = a; mdds[p] = mdd;
+      const okR = a * 100 >= client.target, okD = mdd * 100 <= client.maxDd, okC = cf <= 0 || !dep;
+      hitRet += okR; hitDd += okD; hitCf += okC; hitAll += okR && okD && okC;
+    }
+    const q = (arr, pc) => { const s2 = Float64Array.from(arr).sort(); return s2[Math.min(s2.length - 1, Math.floor(pc * s2.length))]; };
+    return {
+      P, H, infl, cap, cf, from: h.months[0], to: h.months[N - 1], er: m.er,
+      pRet: hitRet / P, pDd: hitDd / P, pCf: cf > 0 ? hitCf / P : null, pAll: hitAll / P,
+      ann: { p10: q(ann, 0.1), p50: q(ann, 0.5), p90: q(ann, 0.9) },
+      mdd: { p50: q(mdds, 0.5), p90: q(mdds, 0.9) },
+      years: yv.map((arr, y) => ({ y: y + 1, p10: q(arr, 0.1), p50: q(arr, 0.5), p90: q(arr, 0.9) })),
+    };
+  }
+  function renderGoalSim(rows, m, client) {
+    const host = $('etf-goalsim');
+    if (!host) return;
+    const sim = goalSim(rows, m, client);
+    const head = $('etf-sim-head');
+    if (!sim) { host.innerHTML = '<p class="na">沒有數據（未能載入 1975 年起資產類別數據）</p>'; if (head) head.textContent = ''; return; }
+    const M = v => moneyC(v, client.ccy);
+    const pc = v => `${(v * 100).toFixed(0)}%`;
+    const tone = v => (v >= 0.75 ? 'chk-ok' : v >= 0.5 ? 'sim-mid' : 'chk-bad');
+    const b = TB('p', { src: `1975 年起每月資產類別回報（${sim.from} 至 ${sim.to}），按組合資產比重組合`, note: `連續 12 個月區塊重複抽樣 10,000 次；平均回報調整至研究部 12 個月預期回報 ${sim.er.toFixed(1)}%，波動及極端月份保留歷史實況` });
+    if (head) head.innerHTML = `達標 ${pc(sim.pRet)} · 回撤受控 ${pc(sim.pDd)}${sim.pCf != null ? ` · 現金流持續 ${pc(sim.pCf)}` : ''}`;
+    const card = (label, v, sub) => `<div class="sim-card"><span class="etf-sub">${label}</span><strong class="${tone(v)}">${pc(v)}</strong>${b}<span class="etf-sub">${sub}</span></div>`;
+    host.innerHTML = `
+      <div class="sim-cards">
+        ${card(`${sim.H} 年年化回報達 ${client.target}% 或以上`, sim.pRet, `中位數 ${(sim.ann.p50 * 100).toFixed(1)}%（較差 10%：${(sim.ann.p10 * 100).toFixed(1)}%；較好 10%：${(sim.ann.p90 * 100).toFixed(1)}%）`)}
+        ${card(`期間最大跌幅不超過 -${client.maxDd}%`, sim.pDd, `最大跌幅中位數 -${(sim.mdd.p50 * 100).toFixed(1)}%；較差 10% 情況 -${(sim.mdd.p90 * 100).toFixed(1)}%`)}
+        ${sim.pCf != null ? card(`每月提取 ${M(sim.cf)} 至第 ${sim.H} 年末本金未耗盡`, sim.pCf, `提取額每年按 ${sim.infl ? `${sim.infl.v.toFixed(1)}%` : '0%'} 通脹上調`) : `<div class="sim-card"><span class="etf-sub">每月現金流</span><strong>不適用</strong><span class="etf-sub">客戶未設每月提取</span></div>`}
+        ${card('三項同時達成', sim.pAll, '回報、回撤及現金流同時符合')}
+      </div>
+      <h4 class="sub-h" style="margin-top:14px">組合價值預測（已扣除每月提取）</h4>
+      <div class="table-scroll"><table class="mini-table sim-table"><thead><tr><th>年末</th><th class="num">較差 10%</th><th class="num">中位數</th><th class="num">較好 10%</th></tr></thead><tbody>
+        <tr><th>起點</th><td class="num" colspan="3" style="text-align:center">${M(sim.cap)}</td></tr>
+        ${sim.years.map(x => `<tr><th>第 ${x.y} 年</th><td class="num">${M(x.p10)}</td><td class="num"><strong>${M(x.p50)}</strong></td><td class="num">${M(x.p90)}</td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="etf-sub" style="margin-top:8px">方法：以 ${sim.from} 至 ${sim.to} 每月 9 大資產類別真實回報，按此組合的資產比重合成每月回報；每次模擬隨機抽取連續 12 個月為一個區塊，接駁成 ${sim.H} 年（保留市況連續性），共 10,000 次。每月平均回報調整至研究部 12 個月預期回報 ${sim.er.toFixed(1)}%，波動、極端月份及資產相關性維持歷史實況。每月提取額每年按${sim.infl ? ` ${esc(sim.infl.src)} ${sim.infl.v.toFixed(1)}%` : '通脹 0%（沒有數據）'}上調。年期按客戶輸入四捨五入至 ${sim.H} 年。結果為模型推算，並非保證；實際回報可能更差。</p>`;
+  }
 
   // =========================================================================
   // 組合穿透分析：ETF → 實際持有的股票、行業、上市地；ETF 之間重疊

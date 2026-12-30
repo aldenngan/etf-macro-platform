@@ -1309,3 +1309,12 @@ button.tl::after { content: ''; position: absolute; inset: -8px; }
 .lt-bar { display: block; height: 8px; border-radius: 4px; background: var(--accent-gold, #A67C2E); opacity: .75; }
 .lt-src { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; }
 @media (max-width: 700px) { .lt-grid { grid-template-columns: 1fr !important; } .lt-bar-cell { width: 30%; } }
+
+/* ---------- 達標機會率 ---------- */
+.sim-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sim-card { border: 1px solid var(--border-hairline, #E2E8F0); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.sim-card strong { font-size: 1.5rem; font-family: var(--font-mono, monospace); }
+.sim-card strong.chk-ok { color: #15803D; } .sim-card strong.sim-mid { color: #B45309; } .sim-card strong.chk-bad { color: #B91C1C; }
+#etf-sim-head { font-weight: 600; color: var(--ink-primary, #0F172A); }
+@media (max-width: 1000px) { .sim-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .sim-cards { grid-template-columns: 1fr; } }
